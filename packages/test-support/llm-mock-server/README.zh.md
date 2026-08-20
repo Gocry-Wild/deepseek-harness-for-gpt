@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-可编脚本的 OpenAI 兼容 HTTP／SSE（Server-Sent Events）服务器，用于在无提供方密钥的情况下测试真实 LLM（大语言模型）适配器、agent loop（智能体循环）和恢复策略。它接受 `POST /chat/completions` 和 `POST /v1/chat/completions`；每个已接受请求按到达顺序消费一个已配置行为。无效的请求方法、路径、Bearer token 和 JSON 不会消费脚本条目。
+可编脚本的 OpenAI 兼容 Responses HTTP／SSE（Server-Sent Events）服务器，用于在无提供方密钥的情况下测试 GPT Responses 适配器、agent loop（智能体循环）和恢复策略。它接受 `POST /responses` 和 `POST /v1/responses`；每个已接受请求按到达顺序消费一个已配置行为。无效的请求方法、路径、Bearer token 和 JSON 不会消费脚本条目。
 
 库入口导出 `startMockLlmServer(options)`、行为类型和遥测（telemetry）类型、默认随机压力权重、Node 定时器允许的上限，以及带有绑定 `baseURL`、自动生成或显式配置 `randomSeed`、已捕获请求和幂等 `close()` 的运行句柄。关闭会强制终止停滞连接。
 
@@ -18,11 +18,11 @@ pnpm run mock:llm -- \
   --partial-text "discard this half"
 ```
 
-将发布的 DeepSeek 适配器指向服务器；它会将 `/chat/completions` 追加到已配置 base：
+将 GPT Responses 适配器指向服务器；它会将 `/responses` 追加到已配置 base：
 
 ```sh
-DEEPSEEK_BASE_URL=http://127.0.0.1:8000/v1 \
-DEEPSEEK_API_KEY=mock-key \
+GPT_BASE_URL=http://127.0.0.1:8000/v1 \
+GPT_API_KEY=mock-key \
 pnpm dsh --profile headless "test provider recovery"
 ```
 
@@ -38,8 +38,8 @@ pnpm dsh --profile headless "test provider recovery"
 | `stream_disconnect` | 发送 SSE 标头，然后在第一个事件前重置连接 |
 | `partial_disconnect` | 发送文本增量，然后重置 socket |
 | `stall` | 发送 SSE header，并保持空闲，直到客户端／服务器取消 |
-| `empty` | 发送有效的无内容 stop 和 `[DONE]` |
-| `empty_body` / `stream_eof` / `partial_eof` | 正常结束，但缺少必需的 `[DONE]` 边界 |
+| `empty` | 发送有效的无内容 `response.completed` 事件 |
+| `empty_body` / `stream_eof` / `partial_eof` | 正常结束，但缺少必需的 Responses 终止事件 |
 | `malformed_json` / `malformed_event` | 发送无效 SSE JSON 或无效提供方分片形态 |
 | `rate_limit` / `server_error` / `service_unavailable` | 返回面向重试的 429/500/503 JSON 错误 |
 | `auth_error` / `invalid_request` / `context_overflow` / `quota_exceeded` | 返回终止性错误或需要单独恢复的提供方错误 |

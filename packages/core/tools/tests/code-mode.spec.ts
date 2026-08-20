@@ -145,7 +145,8 @@ describe('mode-aware wire contribution', () => {
     const assembly = await systemPrompt.assemble()
     const names = assembly.sections.map(section => section.name)
     const rule = assembly.sections.find(section => section.name === 'tools:code-only')
-    expect(rule?.text).toContain(`\`${RUN_CODE_NAME}\` is the only tool you can call directly`)
+    expect(rule?.text).toContain(`\`${RUN_CODE_NAME}\` is the only Harness function you can call directly`)
+    expect(rule?.text).toContain('Provider-hosted tools')
     // The rule is worthless after the guidance it qualifies.
     expect(names.indexOf('tools:code-only')).toBeLessThan(names.indexOf('tool:echo'))
     expect(names.indexOf('tools:code-only')).toBeLessThan(names.indexOf('tools:sdk'))
@@ -1175,6 +1176,10 @@ describe('the run_code dispatch bridge', () => {
     const result = await runCode(ctx, 'program')
 
     expect(result.isError).toBe(true)
+    expect(result.content[0]).toEqual({
+      type: 'text',
+      text: 'Error: code run failed (exception): program failed later\nCorrect the program from the diagnostic and call run_code again before replying, unless the user asked to inspect that failure.',
+    })
     expect(result.additionalContexts).toEqual([{
       id: expect.any(String) as unknown,
       role: 'user',

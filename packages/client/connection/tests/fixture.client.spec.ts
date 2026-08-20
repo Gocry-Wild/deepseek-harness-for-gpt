@@ -184,9 +184,9 @@ describe('createFixtureApi', () => {
     const sessionId = sid('fx-alpha')
     const catalog = await api.sessions.models(req({ sessionId }))
     if (!catalog.result.ok) throw new Error('models failed')
-    expect(catalog.result.value.groups.map(group => group.name)).toEqual(['DeepSeek', 'OpenAI'])
+    expect(catalog.result.value.groups.map(group => group.name)).toEqual(['GPT 5.6', 'OpenAI'])
     expect(catalog.result.value.groups[0]?.models.map(model => model.id))
-      .toEqual(['deepseek-v4-flash', 'deepseek-v4-pro'])
+      .toEqual(['gpt-5.6-luna', 'gpt-5.6-sol'])
 
     const selected = await api.sessions.selectModel(req({
       sessionId,
@@ -215,15 +215,15 @@ describe('createFixtureApi', () => {
     const settings = await api.settings.describe(req({}))
     if (!settings.result.ok) throw new Error('settings describe failed')
     expect(settings.result.value.namespaces).toMatchObject([{
-      ns: 'llm-deepseek',
-      value: { apiKeyEnv: 'DEEPSEEK_API_KEY' },
+      ns: 'llm-gpt',
+      value: { apiKeyEnv: 'GPT_API_KEY' },
       secrets: [{ path: ['apiKey'], set: false }],
     }])
 
-    const initial = await api.credentials.describe(req({ refs: ['DEEPSEEK_API_KEY', 'TEST_API_KEY'] }))
+    const initial = await api.credentials.describe(req({ refs: ['GPT_API_KEY', 'TEST_API_KEY'] }))
     if (!initial.result.ok) throw new Error('credential describe failed')
     expect(initial.result.value.credentials).toEqual({
-      DEEPSEEK_API_KEY: { configured: true, source: 'file', writable: true },
+      GPT_API_KEY: { configured: true, source: 'file', writable: true },
       TEST_API_KEY: { configured: false, writable: true },
     })
     await api.credentials.set(req({ ref: 'TEST_API_KEY', value: 'write-only-fixture-secret' }))

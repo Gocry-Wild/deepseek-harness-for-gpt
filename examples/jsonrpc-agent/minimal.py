@@ -20,8 +20,8 @@ def main() -> None:
     parser.add_argument("--workspace", type=Path, default=Path.cwd())
     parser.add_argument("--session-root", type=Path, default=Path(".dsh-sessions"))
     parser.add_argument("--session-id")
-    parser.add_argument("--provider", default="deepseek-official")
-    parser.add_argument("--model", default=os.environ.get("DSH_MODEL", "deepseek-v4-flash"))
+    parser.add_argument("--provider", default="gpt-compatible")
+    parser.add_argument("--model", default=os.environ.get("DSH_MODEL", "gpt-5.6-luna"))
     parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args()
 

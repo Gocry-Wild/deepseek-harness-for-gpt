@@ -504,6 +504,18 @@ presentAs(mode: ToolPresentationMode): () => void
 register(definition: ToolDefinition): () => void
 
 /**
+ * Register using an explicit owning context. Cordis may inject a service
+ * instance into a child plugin without preserving the receiver context that
+ * supplied it; sandboxed dynamic packages therefore pass their real Host
+ * context explicitly so scoped tools cannot silently land in the global
+ * layer.
+ * @param context - the context whose scope owns the registration effect.
+ * @param definition - tool schema, execution, and optional presentation callbacks.
+ * @returns the exact disposer that unregisters the tool.
+ */
+registerIn(context: Context, definition: ToolDefinition): () => void
+
+/**
  * Restrict global tools for the calling agent scope. Empty filters, unknown
  * names, scope-local names, and reserved transport names fail. Restrictions
  * intersect; scoped registrations remain visible.
@@ -571,7 +583,7 @@ async execute(exec: ToolExecutionInput): Promise<ToolExecutionResult>
 
 Types: [ScopeKey](scope.md)
 
-Source: [`packages/core/tools/src/index.ts:787`](../../packages/core/tools/src/index.ts)
+Source: [`packages/core/tools/src/index.ts:804`](../../packages/core/tools/src/index.ts)
 
 <a id="tools-events"></a>
 

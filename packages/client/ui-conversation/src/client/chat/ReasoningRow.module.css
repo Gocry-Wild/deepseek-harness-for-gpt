@@ -6,6 +6,9 @@
 .row {
   position: relative;
   overflow: hidden;
+  align-items: flex-start;
+  height: auto;
+  min-height: 24px;
 }
 
 .root[data-state='running'] .row::after {
@@ -45,24 +48,37 @@
   flex: none;
   width: 2px;
   height: 2px;
-  margin: 0 8px;
+  margin: 11px 8px;
   border-radius: 1px;
   background: var(--dsw-alias-label-caption);
 }
 
 .summary {
   min-width: 0;
+  max-height: 72px;
   overflow: hidden;
   flex: 1 1 auto;
   color: var(--dsw-alias-label-tertiary);
   font-size: 14px;
   line-height: 24px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.summary[data-follow-end] {
-  text-overflow: clip;
+.summary > div,
+.thinkBody > div {
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
+.summary p {
+  min-height: 24px;
+  margin: 0;
+}
+
+.summary :where(h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre) {
+  margin: 0;
+  font: inherit;
+  line-height: inherit;
 }
 
 .thinkBody {
@@ -70,8 +86,15 @@
   color: var(--dsw-alias-label-tertiary);
   font-size: 14px;
   line-height: 24px;
-  white-space: pre-wrap;
   word-break: break-word;
+}
+
+.thinkBody p {
+  margin: 0 0 8px;
+}
+
+.thinkBody p:last-child {
+  margin-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

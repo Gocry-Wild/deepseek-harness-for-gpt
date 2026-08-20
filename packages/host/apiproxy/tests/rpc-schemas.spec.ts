@@ -201,17 +201,17 @@ describe('sessions domain schemas', () => {
     expect(sessionHistoryValueSchema.parse({
       events: [],
       hasMore: false,
-      modelSelection: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      modelSelection: { provider: 'gpt-compatible', model: 'gpt-5.6-luna' },
     }).hasMore).toBe(false)
     expect(sessionModelsRequestSchema.parse({ sessionId: 's1' }).sessionId).toBe('s1')
     expect(sessionModelsValueSchema.parse({
-      current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+      current: { provider: 'gpt-compatible', model: 'gpt-5.6-luna', reasoningEffort: 'max' },
       routable: true,
       groups: [{
-        id: 'deepseek-official',
-        name: 'DeepSeek',
+        id: 'gpt-compatible',
+        name: 'GPT 5.6',
         models: [{
-          id: 'deepseek-v4-flash',
+          id: 'gpt-5.6-luna',
           name: 'DeepSeek V4 Flash',
           description: 'fast',
           reasoning: {
@@ -224,15 +224,15 @@ describe('sessions domain schemas', () => {
         }],
       }],
       failures: [{ id: 'broken', name: 'Broken', message: 'offline' }],
-    }).groups[0]?.models[0]?.id).toBe('deepseek-v4-flash')
+    }).groups[0]?.models[0]?.id).toBe('gpt-5.6-luna')
     expect(sessionSelectModelRequestSchema.parse({
       sessionId: 's1',
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-pro',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-sol',
       reasoningEffort: 'max',
     }).reasoningEffort).toBe('max')
     expect(sessionSelectModelValueSchema.parse({
-      selected: { provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'max' },
+      selected: { provider: 'gpt-compatible', model: 'gpt-5.6-sol', reasoningEffort: 'max' },
     }).selected.reasoningEffort).toBe('max')
     expect(() => sessionSelectModelRequestSchema.parse({
       sessionId: 's1',
@@ -241,15 +241,15 @@ describe('sessions domain schemas', () => {
     })).toThrow()
     expect(() => sessionSelectModelRequestSchema.parse({
       sessionId: 's1',
-      provider: 'deepseek-official',
+      provider: 'gpt-compatible',
       model: 'm',
       reasoningEffort: '',
     })).toThrow()
     expect(() => sessionModelsValueSchema.parse({
-      current: { provider: 'deepseek-official', model: 'm' },
+      current: { provider: 'gpt-compatible', model: 'm' },
       groups: [{
-        id: 'deepseek-official',
-        name: 'DeepSeek',
+        id: 'gpt-compatible',
+        name: 'GPT 5.6',
         models: [{ id: 'm', name: 'M', reasoning: { efforts: [] } }],
       }],
       failures: [],

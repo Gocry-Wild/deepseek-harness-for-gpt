@@ -252,7 +252,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     const request = adapter.requests[0]
-    expect(request!.system).toBe('You are an AI agent powered by DeepSeek Harness.\n\nYou are a test agent on mock.\n\nUse the noop tool wisely.')
+    expect(request!.system).toBe('You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.\n\nYou are a test agent on mock.\n\nUse the noop tool wisely.')
     expect(request!.tools?.map(t => t.name)).toEqual(['noop'])
   })
 
@@ -269,7 +269,7 @@ describe('agent loop', () => {
     send(agent, 'hi')
     await waitForIdle(ctx, agent)
 
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness.\n\nWorking in /work/space.')
+    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.\n\nWorking in /work/space.')
   })
 
   it('contains a strict-variable render failure: the turn errors, the loop keeps serving turns', async () => {
@@ -305,7 +305,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     expect(adapter.requests).toHaveLength(1)
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness.\n\nIn /rescued.')
+    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.\n\nIn /rescued.')
     const turnEnds = agent.session.events.filter(e => e.type === 'turn/end')
     expect(turnEnds).toHaveLength(2)
     expect(turnEnds[1]?.type === 'turn/end' && turnEnds[1].data.reason.kind).toBe('completed')
@@ -335,7 +335,7 @@ describe('agent loop', () => {
 
     expect(adapter.requests).toHaveLength(1)
     expect(adapter.requests[0]!.model).toBe('mock')
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness.\n\nYou run on mock.')
+    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.\n\nYou run on mock.')
   })
 
   it('omits the system field when system-prompt/assemble short-circuits with an empty assembly', async () => {

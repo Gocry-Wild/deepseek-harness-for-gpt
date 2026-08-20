@@ -19,7 +19,7 @@ from deepseek_harness import DeepSeekHarness
 from deepseek_harness_runtime import bundled_default_config_path
 
 
-class MockCompletionHandler(BaseHTTPRequestHandler):
+class MockResponsesHandler(BaseHTTPRequestHandler):
     requests: list[dict[str, Any]] = []
 
     def do_POST(self) -> None:
@@ -33,10 +33,8 @@ class MockCompletionHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
-        self.wfile.write(b'data: {"choices":[{"delta":{"role":"assistant","content":null,"reasoning_content":""}}]}\n\n')
-        self.wfile.write(b'data: {"choices":[{"delta":{"content":"SDK runtime reached the configured HTTP model endpoint."}}]}\n\n')
-        self.wfile.write(b'data: {"choices":[{"delta":{"content":""},"finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":9}}\n\n')
-        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.write(b'data: {"type":"response.output_text.delta","item_id":"mock-message","delta":"SDK runtime reached the configured HTTP model endpoint."}\n\n')
+        self.wfile.write(b'data: {"type":"response.completed","response":{"id":"mock-response","status":"completed","output":[{"type":"message","id":"mock-message","role":"assistant","content":[{"type":"output_text","text":"SDK runtime reached the configured HTTP model endpoint."}]}],"usage":{"input_tokens":7,"output_tokens":9}}}\n\n')
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -45,8 +43,8 @@ class MockCompletionHandler(BaseHTTPRequestHandler):
 def run_smoke(repo_root: Path, keep_sessions: bool) -> None:
     session_root = Path(tempfile.mkdtemp(prefix="dsh-sdk-smoke-sessions-"))
     runtime_entry = repo_root / "packages/examples/jsonrpc-demo/src/bin.ts"
-    server = ThreadingHTTPServer(("127.0.0.1", 0), MockCompletionHandler)
-    thread = threading.Thread(target=server.serve_forever, name="mock-openai-compatible-server", daemon=True)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), MockResponsesHandler)
+    thread = threading.Thread(target=server.serve_forever, name="mock-openai-responses-server", daemon=True)
     thread.start()
     base_url = f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -63,8 +61,8 @@ def run_smoke(repo_root: Path, keep_sessions: bool) -> None:
             cordis=str(bundled_default_config_path()),
             launch_args_override=("node", "--import", "tsx", str(runtime_entry)),
             env={
-                "DEEPSEEK_BASE_URL": base_url,
-                "DEEPSEEK_API_KEY": "sdk-smoke-key",
+                "GPT_BASE_URL": base_url,
+                "GPT_API_KEY": "sdk-smoke-key",
             },
             request_timeout_seconds=20,
             shutdown_timeout_seconds=2,
@@ -75,8 +73,8 @@ def run_smoke(repo_root: Path, keep_sessions: bool) -> None:
             )
         print(f"final_response={result.final_response}")
         assert "configured HTTP model endpoint" in result.final_response
-        assert len(MockCompletionHandler.requests) == 1
-        request = MockCompletionHandler.requests[0]
+        assert len(MockResponsesHandler.requests) == 1
+        request = MockResponsesHandler.requests[0]
         print(json.dumps(request, ensure_ascii=False, indent=2)[:4000])
         assert request["authorization"] == "Bearer sdk-smoke-key"
         assert request["body"]["model"] == "sdk-smoke-model"

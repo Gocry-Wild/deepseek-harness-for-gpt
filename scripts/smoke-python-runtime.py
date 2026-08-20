@@ -131,7 +131,6 @@ class MockModelHandler(BaseHTTPRequestHandler):
         chunks = completion_chunks(body)
         for chunk in chunks:
             self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
-        self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
 
     def log_message(self, _format: str, *_args: object) -> None:
@@ -140,16 +139,16 @@ class MockModelHandler(BaseHTTPRequestHandler):
 
 def completion_chunks(body: dict[str, object]) -> list[dict[str, object]]:
     """Choose the next deterministic model response from request history."""
-    messages = body.get("messages")
-    if not isinstance(messages, list) or not messages:
-        raise AssertionError(f"model request has no messages: {body}")
-    latest = messages[-1]
+    inputs = body.get("input")
+    if not isinstance(inputs, list) or not inputs:
+        raise AssertionError(f"model request has no Responses input: {body}")
+    latest = inputs[-1]
     if not isinstance(latest, dict):
-        raise AssertionError(f"model request has an invalid latest message: {body}")
+        raise AssertionError(f"model request has an invalid latest input item: {body}")
 
-    if latest.get("role") == "tool":
-        call_id, tool_name = latest_tool_call(messages)
-        tool_text = message_text(latest.get("content"))
+    if latest.get("type") == "function_call_output":
+        call_id, tool_name = latest_tool_call(inputs)
+        tool_text = message_text(latest.get("output"))
         minimal = minimal_tool_followup(body, call_id, tool_name, tool_text)
         if minimal is not None:
             return minimal
@@ -166,7 +165,7 @@ def completion_chunks(body: dict[str, object]) -> list[dict[str, object]]:
 
     user_prompts = [
         message_text(message.get("content"))
-        for message in reversed(messages)
+        for message in reversed(inputs)
         if isinstance(message, dict) and message.get("role") == "user"
     ]
     minimal_prompt = next(
@@ -255,13 +254,13 @@ def minimal_tool_followup(
     if call_id == "minimal-bash-2" and tool_name == "bash":
         if "COUNT=2 CWD=/tmp" not in tool_text:
             raise AssertionError(f"persistent bash did not retain state: {tool_text}")
-        messages = body.get("messages")
-        if not isinstance(messages, list):
-            raise AssertionError("persistent editor smoke request has no messages")
+        inputs = body.get("input")
+        if not isinstance(inputs, list):
+            raise AssertionError("persistent editor smoke request has no Responses input")
         editor_path = next(
             (
                 text.split(MINIMAL_EDITOR_PATH_PREFIX, 1)[1].strip()
-                for message in messages
+                for message in inputs
                 if isinstance(message, dict) and message.get("role") == "user"
                 for text in [message_text(message.get("content"))]
                 if MINIMAL_EDITOR_PATH_PREFIX in text
@@ -365,60 +364,68 @@ def advanced_tool_followup(
 
 
 def text_chunks(text: str) -> list[dict[str, object]]:
-    """Build a complete streaming text response."""
+    """Build a complete streaming Responses text response."""
+    message = {
+        "type": "message",
+        "id": "mock-message",
+        "role": "assistant",
+        "content": [{"type": "output_text", "text": text}],
+    }
     return [
-        {"choices": [{"delta": {"role": "assistant", "content": None, "reasoning_content": ""}}]},
-        {"choices": [{"delta": {"content": text}}]},
+        {"type": "response.output_text.delta", "item_id": "mock-message", "delta": text},
         {
-            "choices": [{"delta": {"content": ""}, "finish_reason": "stop"}],
-            "usage": {"prompt_tokens": 3, "completion_tokens": 3},
+            "type": "response.completed",
+            "response": {
+                "id": "mock-response",
+                "status": "completed",
+                "output": [message],
+                "usage": {"input_tokens": 3, "output_tokens": 3},
+            },
         },
     ]
 
 
 def tool_call_chunks(call_id: str, name: str, arguments: dict[str, object]) -> list[dict[str, object]]:
-    """Build a complete streaming function-call response."""
+    """Build a complete streaming Responses function-call response."""
+    argument_text = json.dumps(arguments)
+    call = {
+        "type": "function_call",
+        "id": call_id,
+        "call_id": call_id,
+        "name": name,
+        "arguments": argument_text,
+    }
     return [
-        {"choices": [{"delta": {"role": "assistant", "content": None, "reasoning_content": ""}}]},
+        {"type": "response.output_item.added", "output_index": 0, "item": {**call, "arguments": ""}},
         {
-            "choices": [{
-                "delta": {
-                    "tool_calls": [{
-                        "index": 0,
-                        "id": call_id,
-                        "type": "function",
-                        "function": {"name": name, "arguments": json.dumps(arguments)},
-                    }],
-                },
-            }],
+            "type": "response.function_call_arguments.delta",
+            "output_index": 0,
+            "item_id": call_id,
+            "delta": argument_text,
         },
+        {"type": "response.output_item.done", "output_index": 0, "item": call},
         {
-            "choices": [{"delta": {"content": ""}, "finish_reason": "tool_calls"}],
-            "usage": {"prompt_tokens": 3, "completion_tokens": 3},
+            "type": "response.completed",
+            "response": {
+                "id": "mock-response",
+                "status": "completed",
+                "output": [call],
+                "usage": {"input_tokens": 3, "output_tokens": 3},
+            },
         },
     ]
 
 
-def latest_tool_call(messages: list[object]) -> tuple[str, str]:
-    """Find the assistant call id and name paired with the latest tool result."""
-    for message in reversed(messages[:-1]):
-        if not isinstance(message, dict):
+def latest_tool_call(inputs: list[object]) -> tuple[str, str]:
+    """Find the Responses function call paired with the latest output item."""
+    for item in reversed(inputs[:-1]):
+        if not isinstance(item, dict) or item.get("type") != "function_call":
             continue
-        calls = message.get("tool_calls")
-        if not isinstance(calls, list):
-            continue
-        for call in reversed(calls):
-            if not isinstance(call, dict):
-                continue
-            function = call.get("function")
-            call_id = call.get("id")
-            if (
-                isinstance(call_id, str)
-                and isinstance(function, dict)
-                and isinstance(function.get("name"), str)
-            ):
-                return call_id, function["name"]
-    raise AssertionError(f"tool result has no preceding assistant tool call: {messages}")
+        call_id = item.get("call_id")
+        name = item.get("name")
+        if isinstance(call_id, str) and isinstance(name, str):
+            return call_id, name
+    raise AssertionError(f"function_call_output has no preceding function_call: {inputs}")
 
 
 def message_text(content: object) -> str:
@@ -443,9 +450,8 @@ def advertised_tool_names(body: dict[str, object]) -> set[str]:
     for tool in tools:
         if not isinstance(tool, dict):
             continue
-        function = tool.get("function")
-        if isinstance(function, dict) and isinstance(function.get("name"), str):
-            names.add(function["name"])
+        if isinstance(tool.get("name"), str):
+            names.add(tool["name"])
     return names
 
 
@@ -516,7 +522,7 @@ def smoke_sdk_default(base_url: str) -> None:
         root = Path(temporary).resolve()
         sessions = root / "sessions"
         with DeepSeekHarness(
-            provider="deepseek-official",
+            provider="gpt-compatible",
             model="smoke-model",
             cwd=str(root),
             session_root=str(sessions),
@@ -538,7 +544,7 @@ def smoke_sdk_custom(base_url: str, executable: Path) -> None:
         cordis = root / "cordis.yml"
         cordis.write_text(CUSTOM_CORDIS)
         with DeepSeekHarness(
-            provider="deepseek-official",
+            provider="gpt-compatible",
             model="smoke-model",
             cwd=str(root),
             session_root=str(sessions),
@@ -569,7 +575,7 @@ def smoke_sdk_minimal(base_url: str, executable: Path, update_snapshots: bool) -
         prompt = f"{MINIMAL_PROMPT}\n{MINIMAL_EDITOR_PATH_PREFIX}{editor_path}"
         sessions = root / "sessions"
         with DeepSeekHarness(
-            provider="deepseek-official",
+            provider="gpt-compatible",
             model="smoke-model",
             cwd=str(root),
             session_root=str(sessions),
@@ -604,7 +610,7 @@ def smoke_sdk_snapshot(base_url: str, executable: Path, update_snapshots: bool) 
         cordis = root / "cordis.yml"
         cordis.write_text(CUSTOM_CORDIS)
         with DeepSeekHarness(
-            provider="deepseek-official",
+            provider="gpt-compatible",
             model="smoke-model",
             cwd=str(root),
             session_root=str(sessions),
@@ -650,12 +656,12 @@ def smoke_direct(base_url: str, executable: Path) -> None:
             "DSH_CORDIS_CONFIG": str(cordis),
             "DSH_SESSION_ROOT": str(sessions),
             "DSH_CWD": str(root),
-            "DEEPSEEK_API_KEY": "sk-keyless-smoke",
-            "DEEPSEEK_BASE_URL": base_url,
+            "GPT_API_KEY": "sk-keyless-smoke",
+            "GPT_BASE_URL": base_url,
         }
         peer = RuntimePeer([str(executable)], root, environment)
         try:
-            peer.send({"jsonrpc": "2.0", "id": "initialize", "method": "initialize", "params": {"cwd": str(root), "provider": "deepseek-official", "model": "smoke-model"}})
+            peer.send({"jsonrpc": "2.0", "id": "initialize", "method": "initialize", "params": {"cwd": str(root), "provider": "gpt-compatible", "model": "smoke-model"}})
             peer.read_until(lambda message: message.get("id") == "initialize")
             peer.send({
                 "jsonrpc": "2.0",
@@ -825,15 +831,15 @@ def build_minimal_snapshot_files(
     """
     snapshot = []
     for body in requests:
-        messages = body.get("messages")
-        if not isinstance(messages, list):
-            raise AssertionError(f"minimal model request has no messages: {body}")
+        inputs = body.get("input")
+        if not isinstance(inputs, list):
+            raise AssertionError(f"minimal model request has no Responses input: {body}")
         snapshot.append({
             "tools": minimal_snapshot_text(body.get("tools"), cwd),
-            "messages": [
-                minimal_snapshot_message(message, cwd)
-                for message in messages
-                if not is_runtime_context_message(message)
+            "input": [
+                minimal_snapshot_message(item, cwd)
+                for item in inputs
+                if not is_runtime_context_message(item)
             ],
         })
     return {"model-visible.json": json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n"}
@@ -849,27 +855,23 @@ def is_runtime_context_message(message: object) -> bool:
 
 
 def minimal_snapshot_message(message: object, cwd: Path) -> dict[str, object]:
-    """Reduce one model-visible message to its stable, behavior-carrying parts."""
+    """Reduce one Responses input item to its stable, behavior-carrying parts."""
     if not isinstance(message, dict):
-        raise AssertionError(f"minimal model request has an invalid message: {message}")
+        raise AssertionError(f"minimal model request has an invalid input item: {message}")
     role = message.get("role")
     if role in ("system", "user"):
         return {"role": role, "text": minimal_snapshot_text(message_text(message.get("content")), cwd)}
-    if role == "assistant":
-        calls = message.get("tool_calls")
-        if not isinstance(calls, list):
-            raise AssertionError(f"minimal assistant message has no tool calls: {message}")
+    if message.get("type") == "function_call":
         return {
-            "role": role,
-            "toolCalls": [
-                {"id": call.get("id"), "name": (call.get("function") or {}).get("name")}
-                for call in calls
-                if isinstance(call, dict)
-            ],
+            "type": "function_call",
+            "call_id": message.get("call_id"),
+            "name": message.get("name"),
         }
-    if role == "tool":
-        return {"role": role, "toolCallId": message.get("tool_call_id"), "text": "{{tool-result}}"}
-    raise AssertionError(f"minimal model request has an unexpected message role: {message}")
+    if message.get("type") == "function_call_output":
+        return {"type": "function_call_output", "call_id": message.get("call_id"), "text": "{{tool-result}}"}
+    if message.get("type") == "reasoning":
+        return {"type": "reasoning", "id": message.get("id"), "summary": minimal_snapshot_text(message.get("summary"), cwd)}
+    raise AssertionError(f"minimal model request has an unexpected Responses input item: {message}")
 
 
 def minimal_snapshot_text(value: object, cwd: Path) -> object:

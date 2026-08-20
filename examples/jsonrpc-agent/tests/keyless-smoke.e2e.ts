@@ -60,10 +60,9 @@ describe('jsonrpc-agent keyless smoke', () => {
       request.on('end', () => {
         modelRequests.push(JSON.parse(body) as Record<string, unknown>)
         response.writeHead(200, { 'content-type': 'text/event-stream' })
-        response.write('data: {"choices":[{"delta":{"role":"assistant","content":null}}]}\n\n')
-        response.write('data: {"choices":[{"delta":{"content":"done"}}]}\n\n')
-        response.write('data: {"choices":[{"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}\n\n')
-        response.end('data: [DONE]\n\n')
+        response.write('data: {"type":"response.output_text.delta","item_id":"mock-message","delta":"done"}\n\n')
+        response.write('data: {"type":"response.incomplete","response":{"id":"mock-response","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":3,"output_tokens":1}}}\n\n')
+        response.end()
       })
     })
     await new Promise<void>(resolve => modelServer.listen(0, '127.0.0.1', resolve))
@@ -79,8 +78,8 @@ describe('jsonrpc-agent keyless smoke', () => {
     ], {
       cwd: repoRoot,
       env: {
-        DEEPSEEK_API_KEY: 'keyless-smoke-no-call',
-        DEEPSEEK_BASE_URL: `http://127.0.0.1:${address.port}`,
+        GPT_API_KEY: 'keyless-smoke-no-call',
+        GPT_BASE_URL: `http://127.0.0.1:${address.port}`,
         DSH_CWD: root,
         DSH_SESSION_ROOT: join(root, '.sessions'),
         ...(envValue === undefined ? {} : { DSH_MAX_TOKENS_AS_SUCCESS: envValue }),
@@ -105,7 +104,7 @@ describe('jsonrpc-agent keyless smoke', () => {
         jsonrpc: '2.0',
         id: 1,
         method: 'initialize',
-        params: { cwd: root, provider: 'deepseek-official', model: 'deepseek-v4-pro', maxTokens: 1234 },
+        params: { cwd: root, provider: 'gpt-compatible', model: 'gpt-5.6-sol', maxTokens: 1234 },
       })}\n`)
       const initialized = await waitForLine(lines, value => value.id === 1, () => stderr)
       expect(initialized).toMatchObject({
@@ -143,9 +142,10 @@ describe('jsonrpc-agent keyless smoke', () => {
           },
         },
       })
-      const tools = modelRequests[0]?.tools as { function?: { name?: string } }[]
-      expect(modelRequests[0]?.max_tokens).toBe(1234)
-      expect(tools.map(tool => tool.function?.name).sort()).toEqual([
+      const tools = modelRequests[0]?.tools as { type?: string; name?: string }[]
+      expect(modelRequests[0]?.max_output_tokens).toBe(1234)
+      expect(modelRequests[0]?.stream).toBe(true)
+      expect(tools.map(tool => tool.name).sort()).toEqual([
         'bash',
         'edit',
         'read',
@@ -184,7 +184,7 @@ describe('jsonrpc-agent keyless smoke', () => {
     ], {
       cwd: repoRoot,
       env: {
-        DEEPSEEK_API_KEY: 'keyless-smoke-no-call',
+        GPT_API_KEY: 'keyless-smoke-no-call',
         DSH_MAX_TOKENS_AS_SUCCESS: 'sometimes',
       },
       stdin: 'ignore',

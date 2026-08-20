@@ -19,7 +19,7 @@ export const inject = ['agents', 'agentLoop', 'sessionPersistence']
 export async function apply(ctx: Context): Promise<void> {
   const handle = await ctx.agents.resume({
     resumeSessionId: 'workspace-context-resume' as SessionId,
-    agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    agentOptions: { provider: 'gpt-compatible', model: 'gpt-5.6-luna' },
   })
   ctx.effect(() => () => handle.dispose(), 'workspace-context-resume-agent.handle')
 }

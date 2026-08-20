@@ -18,24 +18,24 @@ async function start(
   return server
 }
 
-function chat(
+function responses(
   server: MockLlmServer,
   options: { path?: string; key?: string; body?: string; signal?: AbortSignal } = {},
 ): Promise<Response> {
-  return fetch(`${server.baseURL}${options.path ?? '/v1/chat/completions'}`, {
+  return fetch(`${server.baseURL}${options.path ?? '/v1/responses'}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       ...options.key === undefined ? {} : { authorization: `Bearer ${options.key}` },
     },
-    body: options.body ?? JSON.stringify({ model: 'mock', messages: [], stream: true }),
+    body: options.body ?? JSON.stringify({ model: 'mock', input: [], stream: true }),
     ...options.signal === undefined ? {} : { signal: options.signal },
   })
 }
 
-function rawChat(server: MockLlmServer, chunks: readonly Buffer[]): Promise<void> {
+function rawResponses(server: MockLlmServer, chunks: readonly Buffer[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const outgoing = request(`${server.baseURL}/v1/chat/completions`, {
+    const outgoing = request(`${server.baseURL}/v1/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
     }, (response) => {
@@ -59,22 +59,21 @@ describe('mock LLM server wire behaviors', () => {
       onEvent: (event) => { events.push(event) },
     })
 
-    const response = await chat(server, { key: 'mock-key' })
+    const response = await responses(server, { key: 'mock-key' })
     const body = await response.text()
 
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/event-stream')
-    expect(body).toContain('"content":"rec"')
-    expect(body).toContain('"content":"ove"')
-    expect(body).toContain('"content":"red"')
-    expect(body).toContain('"finish_reason":"stop"')
-    expect(body).toContain('data: [DONE]')
+    expect(body).toContain('"delta":"rec"')
+    expect(body).toContain('"delta":"ove"')
+    expect(body).toContain('"delta":"red"')
+    expect(body).toContain('"type":"response.completed"')
     expect(server.requests).toEqual([expect.objectContaining({
       attempt: 1,
       behavior: 'success',
-      path: '/v1/chat/completions',
-      body: { model: 'mock', messages: [], stream: true },
-      chunksSent: 5,
+      path: '/v1/responses',
+      body: { model: 'mock', input: [], stream: true },
+      chunksSent: 4,
       outcome: 'completed',
     })])
     expect(events).toEqual([
@@ -83,7 +82,7 @@ describe('mock LLM server wire behaviors', () => {
         attempt: 1,
         scriptBehavior: 'success',
         behavior: 'success',
-        path: '/v1/chat/completions',
+        path: '/v1/responses',
       },
       {
         type: 'result',
@@ -91,7 +90,7 @@ describe('mock LLM server wire behaviors', () => {
         scriptBehavior: 'success',
         behavior: 'success',
         outcome: 'completed',
-        chunksSent: 5,
+        chunksSent: 4,
       },
     ])
   })
@@ -102,30 +101,44 @@ describe('mock LLM server wire behaviors', () => {
         throw new Error('observer failed')
       },
     })
-    const response = await chat(server, { path: '/chat/completions' })
+    const response = await responses(server, { path: '/responses' })
 
     expect(response.status).toBe(200)
-    expect(await response.text()).toContain('data: [DONE]')
-    expect(server.requests[0]).toMatchObject({ path: '/chat/completions', outcome: 'completed' })
+    expect(await response.text()).toContain('response.completed')
+    expect(server.requests[0]).toMatchObject({ path: '/responses', outcome: 'completed' })
   })
 
   it.each([
     ['empty_body', 0, ''] as const,
-    ['stream_eof', 1, '"role":"assistant"'] as const,
+    ['stream_eof', 1, '"delta":""'] as const,
     ['partial_eof', 1, 'discarded partial response'] as const,
     ['malformed_json', 2, 'data: {not-json'] as const,
-    ['malformed_event', 2, '"choices":[null]'] as const,
+    ['malformed_event', 2, '"item":null'] as const,
   ])('serves %s without inventing a terminal completion', async (behavior, chunks, marker) => {
     const server = await start([behavior], { chunkSize: 100 })
-    const response = await chat(server)
+    const response = await responses(server)
     const body = await response.text()
 
     expect(response.status).toBe(200)
     expect(body).toContain(marker)
-    if (behavior !== 'malformed_json' && behavior !== 'malformed_event') {
-      expect(body).not.toContain('[DONE]')
-    }
+    expect(body).not.toContain('[DONE]')
     expect(server.requests[0]).toMatchObject({ behavior, chunksSent: chunks, outcome: 'completed' })
+  })
+
+  it('serves a provider-terminal upstream stream failure as a normal SSE event', async () => {
+    const server = await start(['upstream_stream_break'])
+    const response = await responses(server)
+    const body = await response.text()
+
+    expect(response.status).toBe(200)
+    expect(body).toContain('response.failed')
+    expect(body).toContain('upstream_stream_break')
+    expect(body).toContain('safe to retry')
+    expect(server.requests[0]).toMatchObject({
+      behavior: 'upstream_stream_break',
+      chunksSent: 1,
+      outcome: 'completed',
+    })
   })
 
   it.each([
@@ -137,7 +150,7 @@ describe('mock LLM server wire behaviors', () => {
 
     let headersReceived = false
     await expect((async () => {
-      const response = await chat(server)
+      const response = await responses(server)
       headersReceived = true
       await response.text()
     })()).rejects.toThrow()
@@ -153,7 +166,7 @@ describe('mock LLM server wire behaviors', () => {
   it('holds a stalled stream until the client aborts and server close remains idempotent', async () => {
     const server = await start(['stall'])
     const controller = new AbortController()
-    const response = await chat(server, { signal: controller.signal })
+    const response = await responses(server, { signal: controller.signal })
 
     expect(response.status).toBe(200)
     expect(server.requests[0]).toMatchObject({ behavior: 'stall', outcome: 'stalled' })
@@ -180,7 +193,7 @@ describe('mock LLM server wire behaviors', () => {
       },
     })
     const controller = new AbortController()
-    const response = await chat(server, { signal: controller.signal })
+    const response = await responses(server, { signal: controller.signal })
     controller.abort()
     await expect(response.text()).rejects.toThrow()
     await result.promise
@@ -193,23 +206,23 @@ describe('mock LLM server wire behaviors', () => {
 
   it('preserves UTF-8 code points split across request chunks', async () => {
     const server = await start(['success'])
-    const encoded = Buffer.from(JSON.stringify({ messages: [{ role: 'user', content: '你好' }] }))
+    const encoded = Buffer.from(JSON.stringify({ input: [{ role: 'user', content: '你好' }] }))
     const characterOffset = encoded.indexOf(Buffer.from('你'))
     expect(characterOffset).toBeGreaterThanOrEqual(0)
 
-    await rawChat(server, [
+    await rawResponses(server, [
       encoded.subarray(0, characterOffset + 1),
       encoded.subarray(characterOffset + 1),
     ])
 
-    expect(server.requests[0]?.body).toEqual({ messages: [{ role: 'user', content: '你好' }] })
+    expect(server.requests[0]?.body).toEqual({ input: [{ role: 'user', content: '你好' }] })
   })
 
   it('formats an IPv6 listener as a valid base URL', async () => {
     const server = await start(['success'], { host: '::1' })
 
     expect(server.baseURL).toMatch(/^http:\/\/\[::1\]:\d+$/)
-    expect((await chat(server)).status).toBe(200)
+    expect((await responses(server)).status).toBe(200)
   })
 
   it('emits reasoning, tool calls, max-token finishes, slow chunks, and a wrong content type', async () => {
@@ -231,17 +244,17 @@ describe('mock LLM server wire behaviors', () => {
     const bodies: string[] = []
     const contentTypes: Array<string | null> = []
     for (let index = 0; index < 5; index += 1) {
-      const response = await chat(server)
+      const response = await responses(server)
       contentTypes.push(response.headers.get('content-type'))
       bodies.push(await response.text())
     }
 
-    expect(bodies[0]).toContain('"reasoning_content":"th"')
+    expect(bodies[0]).toContain('"delta":"th"')
     expect(bodies[1]).toContain('"name":"lookup"')
-    expect(bodies[1]).toContain('"arguments":"{\\"id"')
-    expect(bodies[1]).toContain('"finish_reason":"tool_calls"')
-    expect(bodies[2]).toContain('"finish_reason":"length"')
-    expect(bodies[3]).toContain('"finish_reason":"stop"')
+    expect(bodies[1]).toContain('"delta":"{\\"id"')
+    expect(bodies[1]).toContain('"type":"response.completed"')
+    expect(bodies[2]).toContain('"status":"incomplete"')
+    expect(bodies[3]).toContain('"type":"response.completed"')
     expect(contentTypes[4]).toBe('application/json')
     expect(server.requests).toHaveLength(5)
     expect(server.requests.every(record => record.outcome === 'completed')).toBe(true)
@@ -257,7 +270,7 @@ describe('mock LLM server wire behaviors', () => {
     ['quota_exceeded', 429, 'insufficient_quota'] as const,
   ])('serves %s as a structured HTTP error', async (behavior, status, marker) => {
     const server = await start([behavior], { retryAfterMs: 1_001, requestId: 'mock-request-1' })
-    const response = await chat(server)
+    const response = await responses(server)
     const body = await response.text()
 
     expect(response.status).toBe(status)
@@ -270,15 +283,15 @@ describe('mock LLM server wire behaviors', () => {
 
   it('fails loud on script exhaustion and can explicitly repeat the final behavior', async () => {
     const exhausted = await start(['success'], { successText: 'once' })
-    await (await chat(exhausted)).text()
-    const exhaustedResponse = await chat(exhausted)
+    await (await responses(exhausted)).text()
+    const exhaustedResponse = await responses(exhausted)
     expect(exhaustedResponse.status).toBe(500)
     expect(await exhaustedResponse.text()).toContain('mock script exhausted')
     expect(exhausted.requests.map(record => record.behavior)).toEqual(['success', 'script_exhausted'])
 
     const repeating = await start(['empty'], { repeatLast: true })
-    await (await chat(repeating)).text()
-    await (await chat(repeating)).text()
+    await (await responses(repeating)).text()
+    await (await responses(repeating)).text()
     expect(repeating.requests.map(record => record.behavior)).toEqual(['empty', 'empty'])
   })
 
@@ -295,8 +308,8 @@ describe('mock LLM server wire behaviors', () => {
     running.push(first, second)
 
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      await (await chat(first)).text()
-      await (await chat(second)).text()
+      await (await responses(first)).text()
+      await (await responses(second)).text()
     }
 
     const firstChoices = first.requests.map(record => record.behavior)
@@ -309,10 +322,10 @@ describe('mock LLM server wire behaviors', () => {
 
   it('rejects invalid method, route, bearer token, and JSON without consuming the script', async () => {
     const server = await start(['success'], { apiKey: 'expected' })
-    const method = await fetch(`${server.baseURL}/v1/chat/completions`)
+    const method = await fetch(`${server.baseURL}/v1/responses`)
     const route = await fetch(`${server.baseURL}/v1/other`, { method: 'POST', body: '{}' })
-    const auth = await chat(server, { key: 'wrong' })
-    const json = await chat(server, { key: 'expected', body: '{' })
+    const auth = await responses(server, { key: 'wrong' })
+    const json = await responses(server, { key: 'expected', body: '{' })
 
     expect(method.status).toBe(405)
     expect(method.headers.get('allow')).toBe('POST')
@@ -321,7 +334,7 @@ describe('mock LLM server wire behaviors', () => {
     expect(json.status).toBe(400)
     expect(server.requests).toHaveLength(0)
 
-    const emptyRequest = await fetch(`${server.baseURL}/v1/chat/completions`, {
+    const emptyRequest = await fetch(`${server.baseURL}/v1/responses`, {
       method: 'POST',
       headers: { authorization: 'Bearer expected' },
     })

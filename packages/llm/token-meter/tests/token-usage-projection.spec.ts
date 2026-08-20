@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { TokenUsage } from '@deepseek-ai/dsh-llm'
+import { RetryId } from '@deepseek-ai/dsh-llm-retry'
+import type {} from '@deepseek-ai/dsh-llm-retry/types'
 import SessionStore from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
@@ -193,6 +195,30 @@ describe('tokenUsage session projection', () => {
       uncachedInputTokens: 9,
       outputTokens: 1,
       cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    })
+  })
+
+  it('counts usage from a failed attempt separately from its same-step retry', async () => {
+    const { ctx, session } = await harness()
+    startStep(session, 1, 1)
+    usageChunk(session, { inputTokens: 100, outputTokens: 4, cacheReadTokens: 20 }, 1, 1)
+    // The optional retry plugin owns this event type; the projection only
+    // needs its durable name to separate provider attempts during replay.
+    session.append('llm/retry-started', {
+      retryId: RetryId('retry-1'), turn: 1, step: 1, retry: 1,
+    })
+    const retryUsage = usageChunk(session, {
+      inputTokens: 80, outputTokens: 3, cacheReadTokens: 50,
+    }, 1, 1)
+    finalUsage(session, {
+      inputTokens: 80, outputTokens: 3, cacheReadTokens: 50,
+    }, 1, 1, [retryUsage])
+
+    expect(projected(ctx, session)).toEqual({
+      uncachedInputTokens: 180,
+      outputTokens: 7,
+      cacheReadTokens: 70,
       cacheWriteTokens: 0,
     })
   })

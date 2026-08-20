@@ -143,12 +143,7 @@ ctx.llm.registerAdapter(['my-provider'], adapter)
 
 ## 实战参考
 
-仓库中包含以下两个完整实现：
-
-- `packages/llm/llm-deepseek/` — DeepSeek API 适配器（OpenAI 兼容格式）
-- `packages/llm/llm-pi-ai/` — Pi AI 适配器（不同的 API 格式）
-
-对比这两个已交付的适配器，可以看到同一套 harness 契约如何在不同提供方 SDK 之上实现。
+仓库中的完整实现是 `packages/llm/llm-gpt/`：直接使用 OpenAI-compatible GPT Responses 的适配器。新适配器必须保持相同的提供方无关流、回放、错误与取消契约。
 
 ## 错误处理
 

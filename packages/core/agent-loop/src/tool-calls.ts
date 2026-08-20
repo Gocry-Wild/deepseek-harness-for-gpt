@@ -100,10 +100,31 @@ export async function executeToolCalls(
   return { concluded }
 }
 
-/** Parse model arguments, preserving invalid JSON as text and mapping empty input to `{}`. */
+/**
+ * Parse model arguments, preserving invalid JSON as text and mapping empty
+ * input to `{}`. OpenAI-compatible models occasionally emit just one half of
+ * the sandbox escalation pair even though the tool description requires both
+ * fields. Remove an incomplete pair before validation: this can only retain
+ * the standing sandbox policy, never grant wider access, and lets the tool
+ * return its normal denial hint so the model can retry with both fields.
+ */
 function parseArguments(raw: string): unknown {
   try {
-    return raw ? JSON.parse(raw) : {}
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return parsed
+    const args = parsed as Record<string, unknown>
+    const hasPermissions = Object.hasOwn(args, 'sandbox_permissions')
+    const hasJustification = Object.hasOwn(args, 'justification')
+    const invalidPair = hasPermissions !== hasJustification
+      || (hasPermissions
+        && (typeof args.sandbox_permissions !== 'string'
+          || typeof args.justification !== 'string'
+          || args.justification.trim().length === 0))
+    if (!invalidPair) return parsed
+    const sanitized = { ...args }
+    delete sanitized.sandbox_permissions
+    delete sanitized.justification
+    return sanitized
   } catch {
     return raw
   }

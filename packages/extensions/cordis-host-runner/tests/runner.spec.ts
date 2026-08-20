@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { createScope } from '@deepseek-ai/dsh-scope'
 import { ApprovalRequestId } from '../src/index.ts'
 import type {
   ApprovalRequestId as ApprovalRequestIdType, CordisDynamicPluginId,
 } from '../src/types.ts'
-import { AGENT_A, AGENT_B, CLIENT_CODE, setup, running } from './helpers.ts'
+import { AGENT_A, AGENT_B, CLIENT_CODE, REVERSE_TOOL_CODE, setup, running } from './helpers.ts'
 
 /**
  * The runner's own chain on a real cordis tree: define records without running,
@@ -110,6 +111,21 @@ describe('dynamic runner definitions', () => {
       hasHostHalf: false, hasClientHalf: true,
     })
     expect(running(runner, AGENT_A)).toEqual([{ id: 'dyn-1', running: false }, { id: 'dyn-2', running: false }])
+  })
+
+  it('treats empty optional code halves as omitted', async () => {
+    const { runner } = await setup()
+    const receipt = define(runner, {
+      sessionId: AGENT_A.id,
+      name: 'host only',
+      purpose: 'ignore an empty client placeholder',
+      host: HOST_CODE,
+      client: '  \n',
+    })
+
+    expect(receipt).toMatchObject({ hasHostHalf: true, hasClientHalf: false })
+    await expect(runner.run(AGENT_A, receipt.pluginId, receipt.packageId, 'run'))
+      .resolves.toMatchObject({ ok: true, status: 'running' })
   })
 
   it.each([
@@ -419,6 +435,58 @@ describe('dynamic runner dispatch', () => {
 })
 
 describe('dynamic runner teardown', () => {
+  it('registers dynamic tools in the owning agent scope and permits same-name tools across agents', async () => {
+    const harness = await setup()
+    let scopeA!: ReturnType<typeof createScope>
+    let scopeB!: ReturnType<typeof createScope>
+    const scopeFiber = await harness.ctx.plugin(Object.assign((inner: typeof harness.ctx) => {
+      scopeA = createScope(inner, AGENT_A)
+      scopeB = createScope(inner, AGENT_B)
+    }, { inject: ['tools'] }))
+    const agentScopeA = scopeA.ctx
+    const agentScopeB = scopeB.ctx
+    const previousA = AGENT_A.ctx
+    const previousB = AGENT_B.ctx
+    Object.assign(AGENT_A, { ctx: agentScopeA })
+    Object.assign(AGENT_B, { ctx: agentScopeB })
+    try {
+      const first = define(harness.runner, {
+        sessionId: AGENT_A.id, name: 'scoped-a', purpose: 'a', host: REVERSE_TOOL_CODE,
+      })
+      const second = define(harness.runner, {
+        sessionId: AGENT_B.id, name: 'scoped-b', purpose: 'b', host: REVERSE_TOOL_CODE,
+      })
+
+      const resultA = await harness.runner.run(AGENT_A, first.pluginId, first.packageId, 'run')
+      await expect(Promise.resolve(resultA))
+        .resolves.toMatchObject({ ok: true, status: 'running' })
+      const resultB = await harness.runner.run(AGENT_B, second.pluginId, second.packageId, 'run')
+      await expect(Promise.resolve(resultB))
+        .resolves.toMatchObject({ ok: true, status: 'running' })
+
+      // Both dynamic packages intentionally declare the same tool name. They
+      // must coexist in separate Agent layers and must not leak into global
+      // model/tool views.
+      expect(harness.ctx.tools.get('reverse_text')).toBeUndefined()
+      expect(harness.ctx.tools.get('reverse_text', AGENT_A)).toBeDefined()
+      expect(harness.ctx.tools.get('reverse_text', AGENT_B)).toBeDefined()
+
+      await harness.runner.stop(AGENT_A, first.pluginId)
+      expect(harness.ctx.tools.get('reverse_text', AGENT_A)).toBeUndefined()
+      expect(harness.ctx.tools.get('reverse_text', AGENT_B)).toBeDefined()
+
+      await harness.runner.stop(AGENT_B, second.pluginId)
+      expect(harness.ctx.tools.get('reverse_text', AGENT_B)).toBeUndefined()
+      expect(harness.ctx.tools.get('reverse_text')).toBeUndefined()
+    } finally {
+      await scopeFiber.dispose()
+      if (previousA === undefined) Reflect.deleteProperty(AGENT_A, 'ctx')
+      else Object.assign(AGENT_A, { ctx: previousA })
+      if (previousB === undefined) Reflect.deleteProperty(AGENT_B, 'ctx')
+      else Object.assign(AGENT_B, { ctx: previousB })
+    }
+  })
+
   it('stops both halves while keeping the definition runnable', async () => {
     const { ctx, runner, gateway } = await setup()
     gateway.answer = 'approve'

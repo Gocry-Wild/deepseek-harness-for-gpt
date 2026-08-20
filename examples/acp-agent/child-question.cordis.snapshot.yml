@@ -6,8 +6,8 @@
   config:
     path: ./cordis.yml
     patches:
-      - id: llm-deepseek
-        name: '@deepseek-ai/dsh-llm-deepseek'
+      - id: llm-gpt
+        name: '@deepseek-ai/dsh-llm-gpt'
         disabled: true
       - id: sandbox
         name: '@deepseek-ai/dsh-sandbox-local'
@@ -22,8 +22,8 @@
       - id: acp-agent
         name: '@deepseek-ai/dsh-acp-demo'
         config:
-          provider: deepseek-official
-          model: deepseek-v4-flash
+          provider: gpt-compatible
+          model: gpt-5.6-luna
           persistenceRoot: !!js process.env.DSH_SNAPSHOT_SESSIONS_ROOT ?? './.sessions'
           persistenceCompression: none
           workspaceContext:
@@ -37,11 +37,11 @@
             name: '@deepseek-ai/dsh-llm-replay'
             config:
               providers:
-                - id: deepseek-official
+                - id: gpt-compatible
                   name: DeepSeek
                   models:
-                    - id: deepseek-v4-flash
-                    - id: deepseek-v4-pro
+                    - id: gpt-5.6-luna
+                    - id: gpt-5.6-sol
           - id: user-questions
             name: '@deepseek-ai/dsh-user-questions'
           - id: tool-ask-user

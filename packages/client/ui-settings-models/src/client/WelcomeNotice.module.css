@@ -12,6 +12,18 @@
   margin-top: 12px;
 }
 
+.copy a {
+  color: var(--dsw-alias-brand-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.once {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .error {
   margin: 16px 0 0;
   font-size: 14px;

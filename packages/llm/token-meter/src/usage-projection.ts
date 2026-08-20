@@ -21,6 +21,17 @@ interface TokenUsageState {
   last: UsageSample | null
 }
 
+/**
+ * A retry starts a new provider attempt without changing the logical step.
+ * Keep this package independent of the optional retry plugin while preserving
+ * the attempt boundary in replayed logs.
+ * @param event - durable session event.
+ * @returns whether the event starts another provider attempt.
+ */
+function isRetryStarted(event: SessionEvent): boolean {
+  return (event as { type: string }).type === 'llm/retry-started'
+}
+
 const zeroBuckets = (): TokenUsageProjection => ({
   uncachedInputTokens: 0,
   outputTokens: 0,
@@ -100,9 +111,10 @@ interface ContextPressureState {
  * Usage chunks provide an early sample that survives a later request failure;
  * an assistant message provides the final sample for the same turn/step. A
  * repeated sample replaces that step's earlier value instead of double
- * counting it. The single `last` slot relies on the session-log invariant
- * that usage reports for one turn/step are adjacent: once a later step begins,
- * a legal log never reports usage for an earlier step again.
+ * counting it. `llm/retry-started` clears that replacement slot because a
+ * retry is a new provider attempt with the same logical turn/step. The single
+ * `last` slot relies on the session-log invariant that usage reports for one
+ * attempt are adjacent.
  */
 export const tokenUsageProjectionDefinition:
 ProjectionDefinition<'tokenUsage', TokenUsageState> = {
@@ -110,6 +122,10 @@ ProjectionDefinition<'tokenUsage', TokenUsageState> = {
   schema: projectionSchema,
   init: () => ({ totals: zeroBuckets(), last: null }),
   apply: (state, event) => {
+    if (isRetryStarted(event)) {
+      return state.last === null ? state : { ...state, last: null }
+    }
+
     let turn: number
     let step: number
     let usage: TokenUsage

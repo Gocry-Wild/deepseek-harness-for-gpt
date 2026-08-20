@@ -196,7 +196,7 @@ describe('StatsLine', () => {
     const view = render(<StatsLine {...props(source)} />)
     // No timing on the fixture: the duration group drops out whole. Tokens come
     // from the projection, so paging the window cannot change them.
-    expect(view.container.textContent).toBe('1 turns · 1 steps| Cache hit 90%| Input 100 tok · Output 5 tok')
+    expect(view.container.textContent).toBe('Cached 90 tok| Total input 100 tok (uncached 10 · cached 90) · Output 5 tok| Cache rate 90%')
     const empty = makeSource()
     const emptyView = render(<StatsLine {...props(empty.source, {
       tokenUsage: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
@@ -205,7 +205,7 @@ describe('StatsLine', () => {
     expect(emptyView.container.textContent).toBe('')
   })
 
-  it('reveals the full line in a delayed hover tooltip only while the row is clipped', () => {
+  it('reveals the folded details in a delayed hover tooltip', () => {
     vi.useFakeTimers()
     // jsdom lays nothing out; fake a row narrower than its content.
     vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(800)
@@ -217,29 +217,36 @@ describe('StatsLine', () => {
     expect(view.container.querySelector('[role="tooltip"]')).toBeNull()
     act(() => { vi.advanceTimersByTime(1) })
     expect(view.container.querySelector('[role="tooltip"]')?.textContent)
-      .toBe('1 turns · 1 steps | Cache hit 90% | Input 100 tok · Output 5 tok')
+      .toBe('Cached 90 tok | Total input 100 tok (uncached 10 · cached 90) · Output 5 tok | Cache rate 90% | 1 turns · 1 steps')
   })
 
-  it('suppresses the tooltip while the row fits without truncation', () => {
+  it('reveals folded details even while the primary row fits', () => {
     vi.useFakeTimers()
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsLine {...props(source)} />)
     fireEvent.mouseEnter(view.container.firstElementChild!)
     act(() => { vi.advanceTimersByTime(500) })
-    expect(view.container.querySelector('[role="tooltip"]')).toBeNull()
+    expect(view.container.querySelector('[role="tooltip"]')?.textContent)
+      .toContain('1 turns · 1 steps')
   })
 
   it('renders window latency and throughput beside the wall-time group', () => {
+    vi.useFakeTimers()
     const timed: AssistantMessageNode = {
       ...assistant(1, 1, { outputTokens: 60 }),
       timing: { stepStartTime: 1_000, firstTokenTime: 1_800, completedTime: 4_800 },
     }
     const { source } = makeSource({ nodes: [timed] })
     const view = render(<StatsLine {...props(source)} />)
-    expect(view.container.textContent).toContain('LLM 3.8s| TTFT avg 0.8s · 20 tok/s')
+    expect(view.container.textContent).not.toContain('LLM 3.8s')
+    fireEvent.mouseEnter(view.container.firstElementChild!)
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(view.container.querySelector('[role="tooltip"]')?.textContent)
+      .toContain('LLM 3.8s | TTFT avg 0.8s · 20 tok/s')
   })
 
   it('takes every stats label from the active locale', () => {
+    vi.useFakeTimers()
     const timed: AssistantMessageNode = {
       ...assistant(1, 1, { outputTokens: 60 }),
       timing: { stepStartTime: 1_000, firstTokenTime: 1_800, completedTime: 4_800 },
@@ -247,7 +254,11 @@ describe('StatsLine', () => {
     const { source } = makeSource({ nodes: [timed] })
     const view = render(<StatsLine {...props(source)} t={t} />)
     expect(view.container.textContent)
-      .toBe('1 轮 · 1 步| LLM 3.8s| 首 token 平均 0.8s · 20 tok/s| 缓存命中 90%| 输入 100 tok · 输出 5 tok')
+      .toBe('缓存命中 90 tok| 累计输入 100 tok（未缓存 10 · 缓存命中 90）· 输出 5 tok| 缓存率 90%')
+    fireEvent.mouseEnter(view.container.firstElementChild!)
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(view.container.querySelector('[role="tooltip"]')?.textContent)
+      .toBe('缓存命中 90 tok | 累计输入 100 tok（未缓存 10 · 缓存命中 90）· 输出 5 tok | 缓存率 90% | 1 轮 · 1 步 | LLM 3.8s | 首 token 平均 0.8s · 20 tok/s')
   })
 
   it('renders without ResizeObserver support', () => {
@@ -264,7 +275,7 @@ describe('StatsLine', () => {
     })} />)
     // Context occupancy lives on the composer's ContextMeter ring, not here.
     expect(view.container.textContent)
-      .toBe('Cache hit 90%| Input 100 tok · Output 5 tok')
+      .toBe('Cached 90 tok| Total input 100 tok (uncached 10 · cached 90) · Output 5 tok| Cache rate 90%')
   })
 
   it('computes context occupancy only when both a numerator and capacity are known', () => {
@@ -300,7 +311,7 @@ describe('StatsLine', () => {
       sessionStats: sessionStats({ turns: 10, steps: 89 }),
     })} />)
     expect(view.container.textContent)
-      .toBe('10 turns · 89 steps| Cache hit 90%| Input 100 tok · Output 5 tok')
+      .toBe('Cached 90 tok| Total input 100 tok (uncached 10 · cached 90) · Output 5 tok| Cache rate 90%')
   })
 
   it('treats a defined zero-count projection as empty, not as fallback', () => {
@@ -334,7 +345,7 @@ describe('StatsLine', () => {
       sessionStats: sessionStats({ turns: 7, steps: 44 }),
     })} />)
     expect(view.container.textContent)
-      .toBe('7 turns · 44 steps| Cache hit 90%| Input 100 tok · Output 5 tok')
+      .toBe('Cached 90 tok| Total input 100 tok (uncached 10 · cached 90) · Output 5 tok| Cache rate 90%')
   })
 
   it('renders whole-log wall times and speeds from the projection, not the loaded window', () => {
@@ -349,31 +360,30 @@ describe('StatsLine', () => {
         ttftMs: 1_600, ttftSteps: 2, decodeMs: 3_000, decodeTokens: 60,
       }),
     })} />)
-    expect(view.container.textContent).toBe(
-      '200 turns · 200 steps| LLM 1m40s · Tool call 1m2s| TTFT avg 0.8s · 20 tok/s| Cache hit 90%| Input 100 tok · Output 5 tok',
-    )
+    expect(view.container.textContent)
+      .toBe('Cached 90 tok| Total input 100 tok (uncached 10 · cached 90) · Output 5 tok| Cache rate 90%')
   })
 
-  it('omits cache hit when nothing was billed on the input side', () => {
+  it('omits cache groups when nothing was billed on the input side', () => {
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsLine {...props(source, {
       tokenUsage: { uncachedInputTokens: 0, outputTokens: 7, cacheReadTokens: 0, cacheWriteTokens: 0 },
     })} />)
-    expect(view.container.textContent).toBe('1 turns · 1 steps| Input 0 tok · Output 7 tok')
+    expect(view.container.textContent).toBe('Total input 0 tok (uncached 0 · cached 0) · Output 7 tok')
   })
 
-  it('includes cache writes in billed input and the cache-hit denominator', () => {
+  it('keeps cache writes in prompt input while excluding output from cache hit', () => {
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsLine {...props(source, {
       tokenUsage: {
         uncachedInputTokens: 10,
-        outputTokens: 7,
+        outputTokens: 1_000_007,
         cacheReadTokens: 90,
         cacheWriteTokens: 100,
       },
     })} />)
     expect(view.container.textContent)
-      .toBe('1 turns · 1 steps| Cache hit 45%| Input 200 tok · Output 7 tok')
+      .toBe('Cached 90 tok| Total input 200 tok (uncached 110 · cached 90) · Output 1M tok| Cache rate 45%')
   })
 
   it('renders ZERO times during streaming chunk frames (RFC hard acceptance)', () => {

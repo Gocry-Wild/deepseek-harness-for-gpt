@@ -294,7 +294,7 @@ export async function startResponsesFixture(
       for (const event of events) {
         response.write(`data: ${JSON.stringify(event)}\n\n`)
       }
-      response.end('data: [DONE]\n\n')
+      response.end()
     }).catch((error: unknown) => {
       response.destroy(error instanceof Error ? error : new Error(String(error)))
     })

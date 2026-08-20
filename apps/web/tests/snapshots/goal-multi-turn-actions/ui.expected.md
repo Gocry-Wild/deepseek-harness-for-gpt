@@ -22,10 +22,15 @@
   - img
   - img
   - text: Context injection @deepseek-ai/dsh-system-prompt
-- 'button "Think The user''s goal is: \"做两个turn，每个turn输出随机一个包的文件结构。注意你做完一个turn之后，直接输出内容，停止，我们的系统会帮你再开一个turn，你看着做一个类似的\" — which translates to: \"Do two turns, each turn output the file structure of a random package. Note that after you finish one turn, directly output the content and stop; our system will help you open another turn, and you just do something similar.\""':
+- button:
   - img
   - img
-  - text: "Think The user's goal is: \"做两个turn，每个turn输出随机一个包的文件结构。注意你做完一个turn之后，直接输出内容，停止，我们的系统会帮你再开一个turn，你看着做一个类似的\" — which translates to: \"Do two turns, each turn output the file structure of a random package. Note that after you finish one turn, directly output the content and stop; our system will help you open another turn, and you just do something similar.\""
+  - text: Think
+  - paragraph: "The user's goal is: \"做两个turn，每个turn输出随机一个包的文件结构。注意你做完一个turn之后，直接输出内容，停止，我们的系统会帮你再开一个turn，你看着做一个类似的\" — which translates to: \"Do two turns, each turn output the file structure of a random package. Note that after you finish one turn, directly output the content and stop; our system will help you open another turn, and you just do something similar.\""
+  - paragraph: So this is round 1 of 2. I need to output the file structure of a random package. Let me check the workspace to see if there's anything relevant — maybe there are packages installed or a specific context.
+  - paragraph: Let me first check the current working directory and see what's there.
+  - paragraph: "The instruction says: after finishing a turn, output the content directly and stop. So for this round, I should pick a random package and output its file structure. The system will open another turn for the second one."
+  - paragraph: Let me look at the workspace to understand the environment.
 - button "Bash Show working directory and its contents":
   - img
   - img
@@ -34,41 +39,63 @@
   - img
   - img
   - text: "Tool call get_goal · {}"
-- 'button "Think There''s a `packages` directory. Let me look inside to see what packages are available."':
+- button "Think There's a packages directory. Let me look inside to see what packages are available.":
   - img
   - img
-  - text: "Think There's a `packages` directory. Let me look inside to see what packages are available."
+  - text: Think
+  - paragraph:
+    - text: There's a
+    - code: packages
+    - text: directory. Let me look inside to see what packages are available.
 - button "Bash List packages directory contents":
   - img
   - img
   - text: Bash List packages directory contents
-- button "Think There are 4 packages:":
+- 'button "Think There are 4 packages: client/ui-conversation context/session-reference llm/token-meter skill/skill-filesystem For this turn (turn 1 of 2), I should randomly pick one package and output its file structure. Let me pick randomly — I''ll use $RANDOM or just pick one. Let me use a quick random selection."':
   - img
   - img
-  - text: "Think There are 4 packages:"
+  - text: Think
+  - paragraph: "There are 4 packages:"
+  - list:
+    - listitem: client/ui-conversation
+    - listitem: context/session-reference
+    - listitem: llm/token-meter
+    - listitem: skill/skill-filesystem
+  - paragraph: For this turn (turn 1 of 2), I should randomly pick one package and output its file structure. Let me pick randomly — I'll use $RANDOM or just pick one. Let me use a quick random selection.
 - button "Failed Bash Randomly pick one package directory":
   - img
   - text: Failed Bash Randomly pick one package directory
-- 'button "Think shuf is not available on macOS. I''ll use a different approach for random selection. Let me use $RANDOM in bash or use `sort -R` or Python."':
+- button "Think shuf is not available on macOS. I'll use a different approach for random selection. Let me use $RANDOM in bash or use sort -R or Python.":
   - img
   - img
-  - text: "Think shuf is not available on macOS. I'll use a different approach for random selection. Let me use $RANDOM in bash or use `sort -R` or Python."
+  - text: Think
+  - paragraph:
+    - text: shuf is not available on macOS. I'll use a different approach for random selection. Let me use $RANDOM in bash or use
+    - code: sort -R
+    - text: or Python.
 - button "Bash Randomly select one package with Python":
   - img
   - img
   - text: Bash Randomly select one package with Python
-- 'button "Think The random pick for turn 1 is `packages/context/session-reference`. Now I''ll output its file structure. Let me get the file tree."':
+- button "Think The random pick for turn 1 is packages/context/session-reference . Now I'll output its file structure. Let me get the file tree.":
   - img
   - img
-  - text: "Think The random pick for turn 1 is `packages/context/session-reference`. Now I'll output its file structure. Let me get the file tree."
+  - text: Think
+  - paragraph:
+    - text: The random pick for turn 1 is
+    - code: packages/context/session-reference
+    - text: . Now I'll output its file structure. Let me get the file tree.
 - button "Bash List all files in session-reference package":
   - img
   - img
   - text: Bash List all files in session-reference package
-- 'button "Think Turn 1 is done. Per the objective: \"你做完一个turn之后，直接输出内容，停止\" — after finishing a turn, directly output the content and stop. The system will open another turn."':
+- 'button "Think Turn 1 is done. Per the objective: \"你做完一个turn之后，直接输出内容，停止\" — after finishing a turn, directly output the content and stop. The system will open another turn. So I should just output the file structure of this randomly picked package (packages/context/session-reference) and stop. I should NOT mark the goal complete since there are 2 turns and this is only turn 1. The objective says the system will open another turn — so I should leave the goal active for the next round. Let me output the file structure in a nice tree format."':
   - img
   - img
-  - text: "Think Turn 1 is done. Per the objective: \"你做完一个turn之后，直接输出内容，停止\" — after finishing a turn, directly output the content and stop. The system will open another turn."
+  - text: Think
+  - paragraph: "Turn 1 is done. Per the objective: \"你做完一个turn之后，直接输出内容，停止\" — after finishing a turn, directly output the content and stop. The system will open another turn."
+  - paragraph: So I should just output the file structure of this randomly picked package (packages/context/session-reference) and stop. I should NOT mark the goal complete since there are 2 turns and this is only turn 1. The objective says the system will open another turn — so I should leave the goal active for the next round.
+  - paragraph: Let me output the file structure in a nice tree format.
 - paragraph:
   - strong: Turn 1 / 2
   - text: — 随机选中的包：
@@ -92,18 +119,26 @@
   - img
   - img
   - text: Context injection goal
-- 'button "Think This is turn 2 of 2. I need to randomly pick another package and output its file structure. In the first turn I picked `packages/context/session-reference`. Let me pick a different one randomly this time."':
+- button "Think This is turn 2 of 2. I need to randomly pick another package and output its file structure. In the first turn I picked packages/context/session-reference . Let me pick a different one randomly this time.":
   - img
   - img
-  - text: "Think This is turn 2 of 2. I need to randomly pick another package and output its file structure. In the first turn I picked `packages/context/session-reference`. Let me pick a different one randomly this time."
+  - text: Think
+  - paragraph:
+    - text: This is turn 2 of 2. I need to randomly pick another package and output its file structure. In the first turn I picked
+    - code: packages/context/session-reference
+    - text: . Let me pick a different one randomly this time.
 - button "Bash Randomly select another package with Python":
   - img
   - img
   - text: Bash Randomly select another package with Python
-- 'button "Think The random pick returned the same package as turn 1. Since turn 1 already covered `session-reference`, it would be better to pick a different one for variety. Let me re-roll, excluding the already-covered package."':
+- button "Think The random pick returned the same package as turn 1. Since turn 1 already covered session-reference , it would be better to pick a different one for variety. Let me re-roll, excluding the already-covered package.":
   - img
   - img
-  - text: "Think The random pick returned the same package as turn 1. Since turn 1 already covered `session-reference`, it would be better to pick a different one for variety. Let me re-roll, excluding the already-covered package."
+  - text: Think
+  - paragraph:
+    - text: The random pick returned the same package as turn 1. Since turn 1 already covered
+    - code: session-reference
+    - text: ", it would be better to pick a different one for variety. Let me re-roll, excluding the already-covered package."
 - button "Bash Re-roll excluding the package from turn 1":
   - img
   - img
@@ -112,10 +147,14 @@
   - img
   - img
   - text: Bash List all files in token-meter package
-- 'button "Think This is turn 2 of 2. I''ve output the file structure for `packages/llm/token-meter`. Both turns are done. I should output the content, stop, and then mark the goal as complete since both turns are finished."':
+- button "Think This is turn 2 of 2. I've output the file structure for packages/llm/token-meter . Both turns are done. I should output the content, stop, and then mark the goal as complete since both turns are finished.":
   - img
   - img
-  - text: "Think This is turn 2 of 2. I've output the file structure for `packages/llm/token-meter`. Both turns are done. I should output the content, stop, and then mark the goal as complete since both turns are finished."
+  - text: Think
+  - paragraph:
+    - text: This is turn 2 of 2. I've output the file structure for
+    - code: packages/llm/token-meter
+    - text: . Both turns are done. I should output the content, stop, and then mark the goal as complete since both turns are finished.
 - paragraph:
   - strong: Turn 2 / 2
   - text: — 随机选中的包：
@@ -206,9 +245,9 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
-- button "9% of context used"
+- button "6% of context used"
 - button "Send message" [disabled]
 - text: 2 turns · 12 steps LLM {{duration}} · Tool call {{duration}} TTFT avg {{duration}} · {{throughput}} tok/s Cache hit 91% Input 113K tok · Output 2.4K tok

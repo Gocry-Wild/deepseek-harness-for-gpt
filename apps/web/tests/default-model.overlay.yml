@@ -1,8 +1,7 @@
-# The fixture-less web scaffold registers no adapter, so the shipped
-# deepseek-official default would be a route nothing serves — which the
-# composer refuses to type into. This scenario declares its own
-# pi-ai routes and starts the default on one of them.
+# Keep the shipped GPT Responses adapter mounted for this settings-only
+# scenario. Its credential is masked by the scaffold, and no model call is
+# expected; the overlay selects Luna before the scenario switches to Sol.
 - id: agent-default-model
   config:
-    provider: origin-gateway
-    model: origin-large
+    provider: gpt-compatible
+    model: gpt-5.6-luna

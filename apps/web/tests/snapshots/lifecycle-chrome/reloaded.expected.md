@@ -19,7 +19,8 @@
 - button "Think The user wants me to reply with a single word. Let me comply.":
   - img
   - img
-  - text: Think The user wants me to reply with a single word. Let me comply.
+  - text: Think
+  - paragraph: The user wants me to reply with a single word. Let me comply.
 - paragraph: LIGHTHOUSE
 - button "Copy":
   - img
@@ -34,9 +35,9 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
-- button "6% of context used"
+- button "4% of context used"
 - button "Send message" [disabled]
 - text: 1 turns · 1 steps LLM {{duration}} TTFT avg {{duration}} · {{throughput}} tok/s Cache hit 99% Input 7.8K tok · Output 21 tok

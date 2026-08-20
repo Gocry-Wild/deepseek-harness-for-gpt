@@ -1,6 +1,6 @@
 /**
- * Scriptable OpenAI-compatible HTTP/SSE server for transport, protocol, and
- * semantic-empty LLM recovery tests. Each accepted chat-completions request
+ * Scriptable OpenAI-compatible Responses HTTP/SSE server for transport,
+ * protocol, and semantic-empty LLM recovery tests. Each accepted Responses request
  * consumes one behavior; the server never retries or interprets harness policy.
  *
  * @module @deepseek-ai/dsh-llm-mock-server
@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 export const MOCK_LLM_BEHAVIORS = [
   'connection_reset',
   'stream_disconnect',
+  'upstream_stream_break',
   'empty',
   'empty_body',
   'stream_eof',
@@ -95,7 +96,7 @@ export type MockLlmServerEvent =
 
 /** Captured wire request and its final server-side outcome. */
 export interface MockLlmRequestRecord {
-  /** One-based accepted chat-completions request number. */
+  /** One-based accepted Responses request number. */
   readonly attempt: number
   /** Script entry consumed for this request before random resolution. */
   readonly scriptBehavior: MockLlmBehavior | 'script_exhausted'
@@ -155,7 +156,7 @@ export interface MockLlmServerOptions {
 
 /** Running mock server and captured request state. */
 export interface MockLlmServer {
-  /** Base URL without `/v1`; both root and `/v1` chat-completions paths are accepted. */
+  /** Base URL without `/v1`; both root and `/v1` Responses paths are accepted. */
   readonly baseURL: string
   /** Actual bound port, including an OS-assigned value. */
   readonly port: number
@@ -324,10 +325,6 @@ function writeSse(record: MockLlmRequestRecord, response: ServerResponse, payloa
   record.chunksSent += 1
 }
 
-function writeDone(record: MockLlmRequestRecord, response: ServerResponse): void {
-  writeSse(record, response, '[DONE]')
-}
-
 function finishRecord(
   options: ResolvedOptions,
   record: MockLlmRequestRecord,
@@ -364,10 +361,15 @@ function httpError(
   finishRecord(options, record, 'completed')
 }
 
-function terminalChunk(reason: string, outputTokens: number): unknown {
+function completedResponse(options: ResolvedOptions, reason: 'stop' | 'max_output_tokens', includeText: boolean): unknown {
   return {
-    choices: [{ index: 0, delta: { content: '' }, finish_reason: reason }],
-    usage: { prompt_tokens: 3, completion_tokens: outputTokens },
+    id: 'mock-response',
+    status: reason === 'stop' ? 'completed' : 'incomplete',
+    ...reason === 'max_output_tokens' ? { incomplete_details: { reason } } : {},
+    output: includeText
+      ? [{ type: 'message', id: 'mock-message', role: 'assistant', content: [{ type: 'output_text', text: options.successText }] }]
+      : [],
+    usage: { input_tokens: 3, output_tokens: includeText ? Array.from(options.successText).length : 0 },
   }
 }
 
@@ -395,7 +397,7 @@ async function streamText(
   delayMs: number,
 ): Promise<boolean> {
   for (const chunk of splitText(text, options.chunkSize)) {
-    writeSse(record, response, { choices: [{ index: 0, delta: { content: chunk }, finish_reason: null }] })
+    writeSse(record, response, { type: 'response.output_text.delta', item_id: 'mock-message', delta: chunk })
     if (!await pause(delayMs, response)) return false
   }
   return true
@@ -412,8 +414,10 @@ async function completeText(
     finishRecord(options, record, 'client_closed')
     return
   }
-  writeSse(record, response, terminalChunk(reason, Array.from(options.successText).length))
-  writeDone(record, response)
+  writeSse(record, response, {
+    type: reason === 'stop' ? 'response.completed' : 'response.incomplete',
+    response: completedResponse(options, reason === 'stop' ? 'stop' : 'max_output_tokens', true),
+  })
   response.end()
   finishRecord(options, record, 'completed')
 }
@@ -435,25 +439,21 @@ function toolCallChunks(options: ResolvedOptions): readonly unknown[] {
   const midpoint = Math.max(1, Math.floor(options.toolArguments.length / 2))
   return [
     {
-      choices: [{
-        index: 0,
-        delta: {
-          tool_calls: [{
-            index: 0,
-            id: 'mock-call-1',
-            type: 'function',
-            function: { name: options.toolName, arguments: options.toolArguments.slice(0, midpoint) },
-          }],
-        },
-        finish_reason: null,
-      }],
+      type: 'response.output_item.added',
+      output_index: 0,
+      item: { type: 'function_call', id: 'mock-call-1', call_id: 'mock-call-1', name: options.toolName },
     },
     {
-      choices: [{
-        index: 0,
-        delta: { tool_calls: [{ index: 0, function: { arguments: options.toolArguments.slice(midpoint) } }] },
-        finish_reason: null,
-      }],
+      type: 'response.function_call_arguments.delta',
+      item_id: 'mock-call-1',
+      output_index: 0,
+      delta: options.toolArguments.slice(0, midpoint),
+    },
+    {
+      type: 'response.function_call_arguments.delta',
+      item_id: 'mock-call-1',
+      output_index: 0,
+      delta: options.toolArguments.slice(midpoint),
     },
   ]
 }
@@ -476,10 +476,27 @@ async function runBehavior(
       openSse(response)
       await disconnect(options, record, response)
       return
+    case 'upstream_stream_break':
+      openSse(response)
+      writeSse(record, response, {
+        type: 'response.failed',
+        response: {
+          id: 'mock-response',
+          status: 'failed',
+          error: {
+            code: 'upstream_stream_break',
+            message: 'Upstream stream ended prematurely; safe to retry',
+          },
+          output: [],
+          usage: { input_tokens: 3, output_tokens: 0 },
+        },
+      })
+      response.end()
+      finishRecord(options, record, 'completed')
+      return
     case 'empty':
       openSse(response)
-      writeSse(record, response, terminalChunk('stop', 0))
-      writeDone(record, response)
+      writeSse(record, response, { type: 'response.completed', response: completedResponse(options, 'stop', false) })
       response.end()
       finishRecord(options, record, 'completed')
       return
@@ -490,7 +507,7 @@ async function runBehavior(
       return
     case 'stream_eof':
       openSse(response)
-      writeSse(record, response, { choices: [{ index: 0, delta: { role: 'assistant' }, finish_reason: null }] })
+      writeSse(record, response, { type: 'response.output_text.delta', item_id: 'mock-message', delta: '' })
       response.end()
       finishRecord(options, record, 'completed')
       return
@@ -512,20 +529,21 @@ async function runBehavior(
     case 'malformed_json':
       openSse(response)
       writeSse(record, response, '{not-json')
-      writeDone(record, response)
+      writeSse(record, response, { type: 'response.completed', response: completedResponse(options, 'stop', false) })
       response.end()
       finishRecord(options, record, 'completed')
       return
     case 'malformed_event':
       openSse(response)
-      writeSse(record, response, { choices: [null] })
-      writeDone(record, response)
+      writeSse(record, response, { type: 'response.output_item.added', item: null })
+      writeSse(record, response, { type: 'response.completed', response: completedResponse(options, 'stop', false) })
       response.end()
       finishRecord(options, record, 'completed')
       return
     case 'wrong_content_type':
-      openSse(response, 'application/json')
-      await completeText(options, record, response, 'stop', 0)
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(completedResponse(options, 'stop', true)))
+      finishRecord(options, record, 'completed')
       return
     case 'rate_limit':
       httpError(options, record, response, 429, 'mock rate limit', 'rate_limit')
@@ -563,17 +581,32 @@ async function runBehavior(
     case 'reasoning_success':
       openSse(response)
       for (const chunk of splitText(options.reasoningText, options.chunkSize)) {
-        writeSse(record, response, {
-          choices: [{ index: 0, delta: { reasoning_content: chunk }, finish_reason: null }],
-        })
+        writeSse(record, response, { type: 'response.reasoning_summary_text.delta', item_id: 'mock-reasoning', delta: chunk })
       }
       await completeText(options, record, response, 'stop', 0)
       return
     case 'tool_call_success':
       openSse(response)
       for (const chunk of toolCallChunks(options)) writeSse(record, response, chunk)
-      writeSse(record, response, terminalChunk('tool_calls', 2))
-      writeDone(record, response)
+      writeSse(record, response, {
+        type: 'response.output_item.done',
+        output_index: 0,
+        item: {
+          type: 'function_call', id: 'mock-call-1', call_id: 'mock-call-1',
+          name: options.toolName, arguments: options.toolArguments,
+        },
+      })
+      writeSse(record, response, {
+        type: 'response.completed',
+        response: {
+          id: 'mock-response', status: 'completed',
+          output: [{
+            type: 'function_call', id: 'mock-call-1', call_id: 'mock-call-1',
+            name: options.toolName, arguments: options.toolArguments,
+          }],
+          usage: { input_tokens: 3, output_tokens: 2 },
+        },
+      })
       response.end()
       finishRecord(options, record, 'completed')
       return
@@ -615,8 +648,8 @@ function chooseRandomBehavior(
 }
 
 /**
- * Start a local chat-completions server that consumes one configured behavior
- * per accepted request. Only a `POST` path ending in `/chat/completions` consumes the script;
+ * Start a local Responses server that consumes one configured behavior per
+ * accepted request. Only a `POST` path ending in `/responses` consumes the script;
  * invalid routes, methods, authorization, and JSON receive ordinary 4xx
  * responses. Closing the handle terminates stalled connections.
  *
@@ -652,7 +685,7 @@ export async function startMockLlmServer(options: MockLlmServerOptions): Promise
       response.writeHead(405, { allow: 'POST' }).end()
       return
     }
-    if (!path.endsWith('/chat/completions')) {
+    if (!path.endsWith('/responses')) {
       response.writeHead(404).end()
       return
     }

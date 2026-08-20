@@ -39,46 +39,49 @@ afterEach(() => {
 const t = makeTranslate(zh, commonZh)
 
 describe('ReasoningRow', () => {
-  it('follows the latest streaming line, scrolls to its end, then restores the settled first line', () => {
+  it('renders GPT summary Markdown as paragraphs and follows the streaming vertical end', () => {
     const view = render(
       <AssistantMarkdown
         t={t}
-        blocks={[{ kind: 'reasoning', text: 'Inspect the session\nNewest reasoning tokens' }]}
+        blocks={[{ kind: 'reasoning', text: '**Inspect the session**\n\n**Newest reasoning tokens**' }]}
         streaming
       />,
     )
     expect(view.getByText('运行中')).toBeTruthy()
-    const summary = view.getByText('Newest reasoning tokens')
+    expect(view.getByText('Inspect the session').tagName).toBe('STRONG')
+    expect(view.getByText('Newest reasoning tokens').tagName).toBe('STRONG')
+    expect(view.container.textContent).not.toContain('**')
+    const summary = view.container.querySelector<HTMLElement>('[class*="summary"]')!
     Object.defineProperties(summary, {
-      scrollWidth: { configurable: true, value: 300 },
-      clientWidth: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: 120 },
+      clientHeight: { configurable: true, value: 72 },
     })
 
     view.rerender(
       <AssistantMarkdown
         t={t}
-        blocks={[{ kind: 'reasoning', text: 'Inspect the session\nNewest reasoning tokens keep arriving' }]}
+        blocks={[{ kind: 'reasoning', text: '**Inspect the session**\n\n**Newest reasoning tokens keep arriving**' }]}
         streaming
       />,
     )
-    expect(summary.scrollLeft).toBe(0)
+    expect(summary.scrollTop).toBe(0)
     flushAnimationFrames(2)
-    expect(summary.scrollLeft).toBe(0)
+    expect(summary.scrollTop).toBe(0)
     flushAnimationFrames(1)
-    expect(summary.scrollLeft).toBe(200)
+    expect(summary.scrollTop).toBe(48)
     expect(summary.getAttribute('data-follow-end')).toBe('true')
 
     view.rerender(
       <AssistantMarkdown
         t={t}
-        blocks={[{ kind: 'reasoning', text: 'Inspect the session\nNewest reasoning tokens keep arriving\n' }]}
+        blocks={[{ kind: 'reasoning', text: '**Inspect the session**\n\n**Newest reasoning tokens keep arriving**\n' }]}
         streaming={false}
       />,
     )
     flushAnimationFrames(3)
     expect(view.getByText('Inspect the session')).toBeTruthy()
     expect(view.queryByText('运行中')).toBeNull()
-    expect(summary.scrollLeft).toBe(0)
+    expect(summary.scrollTop).toBe(0)
     expect(summary.hasAttribute('data-follow-end')).toBe(false)
   })
 
@@ -86,7 +89,7 @@ describe('ReasoningRow', () => {
     const view = render(
       <AssistantMarkdown
         t={t}
-        blocks={[{ kind: 'reasoning', text: 'Inspect the session\nCheck persistence' }]}
+        blocks={[{ kind: 'reasoning', text: 'Inspect the session\n\nCheck persistence' }]}
         streaming={false}
       />,
     )
@@ -100,11 +103,11 @@ describe('ReasoningRow', () => {
     expect(row.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('expanded Think drops the inline summary and renders plain prose, no IN card', () => {
+  it('expanded Think drops the inline summary and renders Markdown, no IN card', () => {
     const view = render(
       <AssistantMarkdown
         t={t}
-        blocks={[{ kind: 'reasoning', text: 'Inspect the session\nCheck persistence' }]}
+        blocks={[{ kind: 'reasoning', text: '**Inspect the session**\n\nCheck persistence' }]}
         streaming={false}
       />,
     )
@@ -113,5 +116,6 @@ describe('ReasoningRow', () => {
     expect(view.queryByText('IN')).toBeNull()
     expect(view.container.querySelector('[class*="ioCard"]')).toBeNull()
     expect(view.container.querySelector('[class*="thinkBody"]')).not.toBeNull()
+    expect(view.getByText('Inspect the session').tagName).toBe('STRONG')
   })
 })

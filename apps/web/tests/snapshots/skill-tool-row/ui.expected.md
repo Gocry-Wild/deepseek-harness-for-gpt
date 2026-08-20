@@ -21,7 +21,8 @@
 - button "Think Load the requested skill.":
   - img
   - img
-  - text: Think Load the requested skill.
+  - text: Think
+  - paragraph: Load the requested skill.
 - button "Skill snapshot-skill" [expanded]:
   - img
   - text: Skill snapshot-skill
@@ -30,7 +31,8 @@
 - button "Think The skill is loaded.":
   - img
   - img
-  - text: Think The skill is loaded.
+  - text: Think
+  - paragraph: The skill is loaded.
 - paragraph: DONE
 - button "Copy":
   - img
@@ -45,8 +47,8 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
 - button "Send message" [disabled]
 - text: 1 turns · 2 steps LLM {{duration}} · Tool call {{duration}} TTFT avg {{duration}} · {{throughput}} tok/s Cache hit 0% Input 280 tok · Output 30 tok

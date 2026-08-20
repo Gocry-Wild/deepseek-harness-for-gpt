@@ -34,12 +34,25 @@ describe('tails', () => {
       />,
     )
     expect(view.getByText('Think')).toBeTruthy()
-    expect(view.getByText('thinking hard')).toBeTruthy()
+    expect(view.getByText(/thinking hard\s+second line/)).toBeTruthy()
     expect(view.getByText(/未知内容块/)).toBeTruthy()
     const stopped = render(
       <AssistantMarkdown t={t} blocks={[{ kind: 'text', text: 'partial words' }]} streaming={false} interrupted />,
     )
     expect(stopped.getByText('已停止')).toBeTruthy()
+  })
+
+  it('hides private relay citation placeholders from older assistant transcripts', () => {
+    const view = render(
+      <AssistantMarkdown
+        t={t}
+        blocks={[{ kind: 'text', text: '答案。citeturn0search0turn0search1' }]}
+        streaming={false}
+      />,
+    )
+    expect(view.container.textContent).toContain('答案。')
+    expect(view.container.textContent).not.toContain('turn0search')
+    expect(view.container.textContent).not.toContain('cite')
   })
 
   it('AssistantMarkdown skips the root shell when only tool-call heads remain', () => {

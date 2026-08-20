@@ -435,7 +435,7 @@
   line-height: 18px;
 }
 
-/* Model list, shared with the pi-ai provider form: one bordered
+/* Model catalog: one bordered
    entry per model, id and display name on the row, capacities behind the
    row's own disclosure. The rules use this stylesheet's token vocabulary —
    `--dsw-alias-border-subtle`, `--dsw-alias-text-tertiary`, and

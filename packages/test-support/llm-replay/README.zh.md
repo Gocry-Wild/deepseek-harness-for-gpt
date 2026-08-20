@@ -37,7 +37,7 @@ fixture 就是持久化的会话日志（`<scenario>/session.jsonl`）。其 `as
   name: '@deepseek-ai/dsh-llm-replay'
   config:
     providers:
-      - id: deepseek-official
+      - id: gpt-compatible
         name: DeepSeek
         retryPolicy:
           mode: normal
@@ -46,9 +46,9 @@ fixture 就是持久化的会话日志（`<scenario>/session.jsonl`）。其 `as
             maxDelayMs: 1
             jitterRatio: 0
         models:
-          - id: deepseek-v4-flash
+          - id: gpt-5.6-luna
             contextWindow: 128000
-          - id: deepseek-v4-pro
+          - id: gpt-5.6-sol
   # file/overrideFile/childFiles default to $DSH_SNAPSHOT_FILE /
   # $DSH_SNAPSHOT_OVERRIDE / $DSH_SNAPSHOT_CHILD_FILES, set by the snapshot
   # harness per scenario.

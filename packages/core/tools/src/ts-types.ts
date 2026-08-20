@@ -254,6 +254,8 @@ const SDK_INSTRUCTIONS = `## Writing code for run_code
 - Call tools as \`await tools.name(args)\` — quoted access for exotic names: \`tools["my-tool"](args)\`. Every call resolves to the tool's typed canonical JSON value. Tool arguments must be lossless JSON.
 - A FAILED tool call rejects with \`ToolCallError\`, whose \`toolName\` identifies the failed tool and whose \`message\` is human-readable — \`try/catch\` it to handle and continue.
 - Independent read-only calls MAY overlap under \`Promise.all\` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with \`await\`.
+- Keep the program valid TypeScript: separate object properties and array items with commas. Put complex multiline shell commands or text containing mixed quotes in a \`String.raw\` template literal; do not paste shell quote-splicing sequences inside a quoted TypeScript string. Split the work when the text itself contains template delimiters.
+- If \`run_code\` reports an exception, correct the program from its diagnostic and call \`run_code\` again before replying, unless the user asked to inspect that failure.
 - Emit results with \`return\` and/or \`console.log(...)\`. Only what you print or return is program output. A successful tool result containing an image is attached after the run so you can inspect it on the next step; every other intermediate result stays out of the conversation, so extract just what you need.
 
 The available tools:`

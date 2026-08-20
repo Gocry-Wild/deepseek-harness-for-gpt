@@ -132,6 +132,40 @@ describe('WorkerThreadCodeRuntime — programs and bindings (real workers)', () 
     expect(result.error?.message).toMatch(/enum|strip/i)
   })
 
+  it('reports shell quote-splicing syntax errors with the model line and bounded source caret', async () => {
+    const { runtime } = await setup()
+    const program = [
+      'const script = \'echo "\' "${value}"\'',
+      'return script',
+    ].join('\n')
+    const result = await runtime.run({ program, bindings: [] })
+
+    expect(result.error?.kind).toBe('exception')
+    expect(result.error?.message).toMatch(/Expected|Expression/)
+    expect(result.error?.message).toContain('(program line 1)')
+    expect(result.error?.message).toContain(`1 | ${program.split('\n')[0]}`)
+    expect(result.error?.message).toMatch(/\n  \|\s+\^+/)
+    expect(result.error?.message).not.toMatch(/node:internal|at parseTypeScript|at stripTypeScriptTypes/)
+    expect(result.error?.message?.length).toBeLessThan(500)
+  })
+
+  it('reports a missing object-property comma with the model line and bounded source caret', async () => {
+    const { runtime } = await setup()
+    const program = [
+      'const result = await tools.bash({ command: "printf" "description": "run command" })',
+      'return result',
+    ].join('\n')
+    const result = await runtime.run({ program, bindings: [] })
+
+    expect(result.error?.kind).toBe('exception')
+    expect(result.error?.message).toContain("Expected ',', got 'string literal'")
+    expect(result.error?.message).toContain('(program line 1)')
+    expect(result.error?.message).toContain(`1 | ${program.split('\n')[0]}`)
+    expect(result.error?.message).toMatch(/\n  \|\s+\^+/)
+    expect(result.error?.message).not.toMatch(/node:internal|at parseTypeScript|at stripTypeScriptTypes/)
+    expect(result.error?.message?.length).toBeLessThan(500)
+  })
+
   it('reports a runtime throw as an exception with the message', async () => {
     const { runtime } = await setup()
     const result = await runtime.run({ program: 'throw new Error("kaboom")', bindings: [] })

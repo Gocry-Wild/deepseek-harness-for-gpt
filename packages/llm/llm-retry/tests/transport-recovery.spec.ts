@@ -6,7 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek'
+import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-gpt'
 import type { MockLlmBehavior, MockLlmServer } from '@deepseek-ai/dsh-llm-mock-server'
 import { startMockLlmServer } from '@deepseek-ai/dsh-llm-mock-server'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -34,7 +34,7 @@ async function harness(
   baseURL: string,
   options: { streamIdleTimeoutMs?: number; initialDelayMs?: number } = {},
 ): Promise<Context> {
-  vi.stubEnv('DEEPSEEK_API_KEY', 'mock-key')
+  vi.stubEnv('GPT_API_KEY', 'mock-key')
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(LlmDeepSeek, {
@@ -82,13 +82,13 @@ async function unusedPort(): Promise<number> {
   return port
 }
 
-describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
+describe('bounded retry through the real GPT Responses HTTP/SSE adapter', () => {
   it('recovers from a true refused connection after the endpoint starts during backoff', async () => {
     const port = await unusedPort()
     context = await harness(`http://127.0.0.1:${port}`, { initialDelayMs: 100 })
     const agent = context.agentLoop.create(SessionId('wire-refused'), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
     let recoveryServer: Promise<MockLlmServer> | undefined
     context.on('session/event', (session, event) => {
@@ -122,8 +122,8 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     })
     context = await harness(server.baseURL)
     const agent = context.agentLoop.create(SessionId(`wire-${behavior}`), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
 
     await sendAndWait(context, agent)
@@ -144,6 +144,30 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     expect(finalAssistantText(agent)).toBe('recovered response')
   })
 
+  it('retries a provider-terminal upstream stream break and preserves its diagnostic', async () => {
+    const server = await start(['upstream_stream_break', 'success'], {
+      apiKey: 'mock-key',
+      successText: 'recovered after provider terminal error',
+    })
+    context = await harness(server.baseURL)
+    const agent = context.agentLoop.create(SessionId('wire-provider-terminal-break'), {
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
+    })
+
+    await sendAndWait(context, agent)
+
+    expect(server.requests).toHaveLength(2)
+    expect(server.requests[0]?.body).toEqual(server.requests[1]?.body)
+    const retryEvent = agent.session.events.find(event => event.type === 'llm/retry')
+    if (retryEvent === undefined) throw new Error('provider terminal retry event was not recorded')
+    expect(retryEvent.data.failure.code).toBe('TRANSPORT')
+    expect(retryEvent.data.failure.message).toContain('upstream_stream_break')
+    expect(agent.session.events.filter(event => event.type === 'assistant/message'))
+      .toHaveLength(1)
+    expect(finalAssistantText(agent)).toBe('recovered after provider terminal error')
+  })
+
   it('retries a wire-valid content-less completion without committing an empty message', async () => {
     const server = await start(['empty', 'success'], {
       apiKey: 'mock-key',
@@ -151,8 +175,8 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     })
     context = await harness(server.baseURL)
     const agent = context.agentLoop.create(SessionId('wire-empty'), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
 
     await sendAndWait(context, agent)
@@ -179,8 +203,8 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     })
     context = await harness(server.baseURL)
     const agent = context.agentLoop.create(SessionId('wire-partial-eof'), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
 
     await sendAndWait(context, agent)
@@ -193,7 +217,7 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     expect(agent.session.events.some(event => event.type === 'llm/retry')).toBe(false)
     expect(agent.session.events.at(-1)).toMatchObject({
       type: 'turn/end',
-      data: { reason: { kind: 'error', error: { message: 'SSE stream ended without [DONE]', code: 'STREAM_CLOSED' } } },
+      data: { reason: { kind: 'error', error: { message: 'Responses SSE stream ended without a terminal event', code: 'STREAM_CLOSED' } } },
     })
   })
 
@@ -206,8 +230,8 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     // the stalled attempt and the mock server's immediate successful response.
     context = await harness(server.baseURL, { streamIdleTimeoutMs: 1_000 })
     const agent = context.agentLoop.create(SessionId('wire-stall'), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
 
     await sendAndWait(context, agent)
@@ -224,8 +248,8 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     })
     context = await harness(server.baseURL)
     const agent = context.agentLoop.create(SessionId('wire-exhausted'), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
     })
 
     await sendAndWait(context, agent)
@@ -239,7 +263,7 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
       data: { reason: { kind: 'error', error: { code: 'TRANSPORT' } } },
     })
     if (end?.type === 'turn/end' && end.data.reason.kind === 'error') {
-      expect(end.data.reason.error.message).toContain('DeepSeek API request to')
+      expect(end.data.reason.error.message).toContain('OpenAI Responses API request to')
     }
   })
 })

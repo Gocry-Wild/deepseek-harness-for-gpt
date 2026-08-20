@@ -7,7 +7,7 @@ import type { WelcomeNoticeProps } from '../src/client/WelcomeNotice.tsx'
 import { WelcomeNoticeStore } from '../src/client/welcome-store.ts'
 import { en, zh } from '../src/client/locales.ts'
 import {
-  WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_COPY, WELCOME_NOTICE_SETTINGS_NAMESPACE,
+  MUZE_AFFILIATE_URL, WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_COPY, WELCOME_NOTICE_SETTINGS_NAMESPACE,
   WELCOME_NOTICE_VERSION,
 } from '../src/onboarding-copy.ts'
 
@@ -63,8 +63,12 @@ function mount(version?: string, mutateImpl: () => Promise<unknown> = () => Prom
 describe('WelcomeNotice', () => {
   it('uses the exact owner copy in both GUI locales', () => {
     expect(WELCOME_NOTICE_COPY.en).toEqual({
-      title: 'Internal Testing Notice',
-      body: "DeepSeek Harness 0.1 remains in testing for Harness developers. Many areas need further improvement, and we welcome feedback from the developer community. DeepSeek Harness's core plugins and foundational APIs will continue to evolve rapidly over the coming months.\n\nWe look forward to exploring the limits of intelligence with developers around the world, building on open-source, open, reusable, and composable infrastructure. We welcome Harness developers everywhere to join the DSH plugin ecosystem.",
+      title: 'Project Information',
+      body: "DeepSeek Harness is an open-source Harness project from DeepSeek. This project is its GPT-focused derivative, DeepSeek Harness For GPT, primarily adapting the OpenAI Responses API for GPT 5.6 Luna and GPT 5.6 Sol.\n\nThe adaptation preserves DSH's everything-as-a-plugin architecture, Minimal and PTC modes, and concise context, while deeply integrating OpenCode's tool-calling and compatibility ideas. Built-in web search is enabled by default, and tool calls, streamed Responses, reasoning levels, and custom providers/relays are adapted for GPT.\n\nOnly the OpenAI Responses API is supported; Chat Completions and DeepSeek-specific APIs are not supported. The author uses the Muze relay throughout adapter development and testing; the experience has been smooth and the pricing multiplier comfortable. Muze is only an example relay used by the author and is not a project lock-in.",
+      supportBeforeLink: 'If this project helps, you can',
+      supportLinkLabel: 'support the author through Muze',
+      supportAfterLink: '; the link contains an affiliate tag, so the author receives a small commission to help maintain the project.',
+      supportOnce: 'This support note appears only during the first-run provider setup flow.',
       continueLabel: 'Continue',
     })
     expect(en.welcomeBody).toBe(WELCOME_NOTICE_COPY.en.body)
@@ -77,7 +81,9 @@ describe('WelcomeNotice', () => {
     for (const paragraph of WELCOME_NOTICE_COPY.zh.body.split('\n\n')) {
       expect(screen.getByText(paragraph, { exact: true })).toBeTruthy()
     }
-    expect(dialog.querySelectorAll('p')).toHaveLength(2)
+    expect(dialog.querySelectorAll('p')).toHaveLength(5)
+    expect(screen.getByRole('link', { name: zh.welcomeSupportLinkLabel }).getAttribute('href')).toBe(MUZE_AFFILIATE_URL)
+    expect(screen.getByText(zh.welcomeSupportOnce, { exact: true })).toBeTruthy()
     expect(dialog.querySelectorAll('button')).toHaveLength(1)
     expect(screen.getByRole('button', { name: WELCOME_NOTICE_COPY.zh.continueLabel })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: WELCOME_NOTICE_COPY.zh.title }))

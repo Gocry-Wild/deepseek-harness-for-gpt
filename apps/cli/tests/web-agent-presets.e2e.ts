@@ -202,6 +202,20 @@ describe('the shipped Web composition', () => {
     expect(ctx.agentPresets.defaultId).toBe('standard')
   })
 
+  it('boots GPT as the default route without mounting a legacy adapter', () => {
+    expect(ctx.agentDefaultModel.currentSelection()).toEqual({
+      provider: 'gpt-compatible',
+      model: 'gpt-5.6-luna',
+    })
+    expect(ctx.llm.listProviders()).toEqual([{ id: 'gpt-compatible', name: 'GPT 5.6' }])
+    expect(ctx.llm.listConfigurableProviders()).toContainEqual({
+      provider: 'gpt-compatible',
+      displayName: 'GPT 5.6',
+      settingsNs: 'llm-gpt',
+      settingsPath: [],
+    })
+  })
+
   it('composes the full agent from `standard`', async () => {
     const handle = await ctx.agents.create({
       sessionId: SessionId('preset-standard'),
@@ -312,7 +326,9 @@ describe('the shipped Web composition', () => {
       expect(toolNames(ctx, coded.agent)).not.toContain('str_replace_editor')
       const sdk = assembly.sections.find(section => section.name === 'tools:sdk')?.text ?? ''
       expect(sdk).not.toContain('str_replace_editor')
-      expect(sdk).toContain('web_search')
+      expect(sdk).not.toContain('web_search')
+      expect(assembly.sections.find(section => section.name === 'tools:code-only')?.text)
+        .toContain('Provider-hosted tools')
 
       // The presentation is this agent's alone: the deployment default is
       // native, and the session composed from `standard` still sees it.

@@ -125,6 +125,39 @@ describe('sandbox context façade — escape surface is closed', () => {
     expect(text(result)).toBe('host-fetched')
   })
 
+  it('defaults omitted additionalProperties in dynamic output schemas to the JSON-Schema open default', async () => {
+    const harness = await setup()
+    await mount(harness, `
+      return {
+        name: 'open-output-schema',
+        inject: ['tools'],
+        apply(ctx) {
+          harness.registerTool(ctx, harness.defineTool({
+            name: 'open_output_schema',
+            description: 'returns an object with an omitted openness keyword',
+            parameters: {},
+            output: {
+              schema: {
+                type: 'object',
+                properties: {
+                  nested: {
+                    type: 'object',
+                    properties: { value: { type: 'string' } },
+                  },
+                },
+              },
+              render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+            },
+            async execute() { return { nested: { value: 'ok' } } },
+          }))
+        },
+      }
+    `)
+    const result = await call(harness.ctx, 'open_output_schema', {})
+    expect(result.isError).toBe(false)
+    expect(text(result)).toBe('{"nested":{"value":"ok"}}')
+  })
+
   it('reads a symbol property as undefined and answers the `in` operator without throwing', async () => {
     const harness = await setup()
     await expect(mount(harness, `

@@ -19,7 +19,8 @@
 - button "Think The user wants me to ask them a checkpoint question first, then continue with whatever they interject. Let me do exactly that.":
   - img
   - img
-  - text: Think The user wants me to ask them a checkpoint question first, then continue with whatever they interject. Let me do exactly that.
+  - text: Think
+  - paragraph: The user wants me to ask them a checkpoint question first, then continue with whatever they interject. Let me do exactly that.
 - button "Ask question 1/1 answered":
   - img
   - img
@@ -44,8 +45,8 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
 - button "0% of context used"
 - button "Send message" [disabled]

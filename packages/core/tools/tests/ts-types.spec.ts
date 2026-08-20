@@ -146,6 +146,10 @@ describe('renderToolsSdk', () => {
     expect(text).toContain('rejects with `ToolCallError`')
     expect(text).toContain('MAY overlap under `Promise.all`')
     expect(text).toContain('lossless JSON')
+    expect(text).toContain('separate object properties and array items with commas')
+    expect(text).toContain('`String.raw` template literal')
+    expect(text).toContain('shell quote-splicing sequences')
+    expect(text).toContain('call `run_code` again before replying')
   })
 
   it('names both required call arguments, not just the program', () => {

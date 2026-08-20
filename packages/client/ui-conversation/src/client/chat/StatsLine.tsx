@@ -104,10 +104,14 @@ export function formatDuration(ms: number): string {
 /**
  * Cache-hit share of prompt-side input over the whole durable log.
  * @param usage - the session's token-usage projection value.
- * @returns rounded integer percent, or null when no input was billed.
+ * @returns rounded integer percent, or null when no prompt-side input was recorded.
  */
 export function cacheHitPercent(usage: TokenUsageProjection): number | null {
-  const denominator = billedInputTokens(usage)
+  // Output tokens never enter this denominator. Cache writes are prompt-side
+  // misses, so they remain in the input-side total without becoming hits.
+  const denominator = usage.uncachedInputTokens
+    + usage.cacheReadTokens
+    + usage.cacheWriteTokens
   return denominator === 0
     ? null
     : Math.round(usage.cacheReadTokens / denominator * 100)
@@ -170,13 +174,15 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
   const projected = useProjection('sessionStats')
   const stats = useMemo(() => projected ?? deriveStats(settledNodes), [projected, settledNodes])
   // Pipe-separated groups (figma stats strip); a group with no data drops out whole.
-  const groups: string[] = []
+  // Token accounting is the primary footer signal. Runtime counts and latency
+  // stay available in the hover details so the composer remains compact.
+  const detailGroups: string[] = []
   if (stats.steps > 0) {
-    groups.push(t('stats.counts', { turns: stats.turns, steps: stats.steps }))
+    detailGroups.push(t('stats.counts', { turns: stats.turns, steps: stats.steps }))
     const durations: string[] = []
     if (stats.llmMs > 0) durations.push(t('stats.llm', { duration: formatDuration(stats.llmMs) }))
     if (stats.toolMs > 0) durations.push(t('stats.toolCall', { duration: formatDuration(stats.toolMs) }))
-    if (durations.length > 0) groups.push(durations.join(' · '))
+    if (durations.length > 0) detailGroups.push(durations.join(' · '))
     const speeds: string[] = []
     if (stats.ttftSteps > 0) {
       speeds.push(t('stats.ttftAverage', { duration: formatDuration(stats.ttftMs / stats.ttftSteps) }))
@@ -186,7 +192,7 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
         throughput: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
       }))
     }
-    if (speeds.length > 0) groups.push(speeds.join(' · '))
+    if (speeds.length > 0) detailGroups.push(speeds.join(' · '))
   }
   // Context occupancy deliberately lives on the composer's ContextMeter ring,
   // not here — one home per fact.
@@ -194,18 +200,27 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
   // compaction. Gated on actual token activity: a session whose steps all
   // settled without billing (e.g. every request failed) shows its counts
   // without a zero-token group.
+  const primaryGroups: string[] = []
   if (usage !== undefined
     && (billedInputTokens(usage) > 0 || usage.outputTokens > 0)) {
     const cacheHit = cacheHitPercent(usage)
-    if (cacheHit !== null) groups.push(t('stats.cacheHit', { percent: cacheHit }))
-    groups.push(t('stats.tokens', {
+    if (cacheHit !== null) {
+      primaryGroups.push(t('stats.cacheTokens', { cached: formatTokens(usage.cacheReadTokens) }))
+    }
+    primaryGroups.push(t('stats.tokens', {
       input: formatTokens(billedInputTokens(usage)),
+      uncached: formatTokens(usage.uncachedInputTokens + usage.cacheWriteTokens),
+      cached: formatTokens(usage.cacheReadTokens),
       output: formatTokens(usage.outputTokens),
     }))
+    if (cacheHit !== null) primaryGroups.push(t('stats.cacheRate', { percent: cacheHit }))
   }
-  const line = groups.join(' | ')
-  // The row elides with ellipsis when overlong; a delayed hover tooltip carries
-  // the full line, enabled only while content is actually clipped.
+  const visibleGroups = primaryGroups.length > 0 ? primaryGroups : detailGroups
+  const fullGroups = primaryGroups.length > 0 ? [...primaryGroups, ...detailGroups] : detailGroups
+  const visibleLine = visibleGroups.join(' | ')
+  const fullLine = fullGroups.join(' | ')
+  // The row elides with ellipsis when overlong. Runtime details always have a
+  // hover affordance, while a primary-only row uses it only when clipped.
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [truncated, setTruncated] = useState(false)
   useLayoutEffect(() => {
@@ -217,12 +232,12 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => { observer.disconnect() }
-  }, [line])
-  if (groups.length === 0) return null
+  }, [visibleLine])
+  if (visibleGroups.length === 0) return null
   return (
-    <Tooltip label={line} side="top" delayMs={500} disabled={!truncated}>
+    <Tooltip label={fullLine} side="top" delayMs={500} disabled={detailGroups.length === 0 && !truncated}>
       <div ref={rootRef} className={css.root}>
-        {groups.map((group, i) => (
+        {visibleGroups.map((group, i) => (
           <Fragment key={group}>
             {i > 0 && <><span className={css.sep} aria-hidden>|</span>{' '}</>}
             <span>{group}</span>

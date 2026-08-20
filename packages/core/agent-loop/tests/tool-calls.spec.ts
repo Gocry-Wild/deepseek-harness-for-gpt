@@ -97,6 +97,36 @@ async function until(predicate: () => boolean): Promise<void> {
 }
 
 describe('tool-call scheduler: grouping and barriers', () => {
+  it('drops an incomplete sandbox escalation pair without widening the policy', async () => {
+    const adapter = new MockAdapter([
+      multiCall([{ id: 'c1', name: 'pair', args: {
+        command: 'pwd', sandbox_permissions: 'danger-full-access',
+      } }]),
+      textResponse('done'),
+    ])
+    const ctx = await harness(adapter)
+    let received: unknown
+    ctx.tools.register(defineContentToolFixture({
+      name: 'pair',
+      description: 'test escalation pair',
+      parameters: {
+        command: { type: 'string', required: true },
+        sandbox_permissions: { type: 'string' },
+        justification: { type: 'string' },
+      },
+      async execute(args) {
+        received = args
+        return [{ type: 'text', text: 'ok' }]
+      },
+    }))
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    expect(received).toEqual({ command: 'pwd' })
+  })
+
   it('runs parallel-safe siblings concurrently (all start before any completes)', async () => {
     const adapter = new MockAdapter([
       multiCall([{ id: 'c1', name: 'p', args: { id: '1' } }, { id: 'c2', name: 'p', args: { id: '2' } }, { id: 'c3', name: 'p', args: { id: '3' } }]),

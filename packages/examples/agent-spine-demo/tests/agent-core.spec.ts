@@ -375,7 +375,7 @@ describe('dsh-agent-spine-demo bundle', () => {
       const firstRequestText = adapter.requests[0]?.messages.map(messageText).join('\n')
       expect(firstRequestText).toContain('hi')
       expect(firstRequestText).toContain('bundled project rule')
-      expect(adapter.requests[0]?.system).toContain('You are an AI agent powered by DeepSeek Harness.')
+      expect(adapter.requests[0]?.system).toContain('You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.')
       expect(adapter.requests[0]?.system).not.toContain('bundled project rule')
       await handle.dispose()
       await ctx.fiber.dispose()

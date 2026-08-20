@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { CallId } from '@deepseek-ai/dsh-llm'
@@ -107,6 +108,7 @@ class StubPtySession implements TerminalBackendSession {
   closed: string[] = []
   mode: StubMode
   sends = 0
+  sentTexts: string[] = []
   pendingText = ''
   historyTruncated = false
 
@@ -116,6 +118,7 @@ class StubPtySession implements TerminalBackendSession {
 
   startSend(request: TerminalSendRequest): TerminalSendOperation {
     this.sends += 1
+    this.sentTexts.push(request.text)
     if (request.text.startsWith('stty -echo')) {
       if (this.mode === 'init-exit') {
         this.statusValue = { kind: 'exited', exitCode: 1, signal: null }
@@ -323,6 +326,19 @@ describe('tool-bash-persistent', () => {
     await fiber.dispose()
     expect(ctx.tools.schemas()).toEqual([])
     expect(ctx.tools.get('bash')).toBeUndefined()
+  })
+
+  it('wraps multiline and nested shell syntax as one parseable PTY line', async () => {
+    const { ctx, owner, stub } = await setup()
+    const command = "printf '%s\\n' \"double\" 'single' \"$(printf nested)\"; printf '%s' 'unicode: 搜索';\nprintf '%s' \"backslash: \\\\\""
+
+    await call(ctx, owner, command)
+
+    const wrapped = stub.sessions[0]?.sentTexts[1]
+    expect(wrapped).toBeDefined()
+    expect(wrapped).not.toContain(command)
+    expect(wrapped).not.toContain('\n')
+    expect(() => execFileSync('/bin/bash', ['-n', '-c', wrapped!])).not.toThrow()
   })
 
   it('handles inferred idle, stdin_read fallback, shell exit, clipping, and cleanup', async () => {

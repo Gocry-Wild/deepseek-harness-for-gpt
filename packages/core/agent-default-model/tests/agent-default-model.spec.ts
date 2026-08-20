@@ -34,8 +34,8 @@ async function boot(): Promise<{
   const settingsFiber = ctx.plugin(MemorySettings)
   await settingsFiber.await()
   await ctx.plugin(AgentDefaultModelConfig, {
-    provider: 'deepseek-official',
-    model: 'deepseek-v4-flash',
+    provider: 'gpt-compatible',
+    model: 'gpt-5.6-luna',
   })
   return { ctx, settingsFiber, defaultModel: ctx.agentDefaultModel }
 }
@@ -44,7 +44,7 @@ describe('AgentDefaultModelConfig', () => {
   it('resolves the user layer over the composition entry', async () => {
     const bench = await boot()
     expect(bench.defaultModel.currentSelection()).toEqual({
-      provider: 'deepseek-official', model: 'deepseek-v4-flash',
+      provider: 'gpt-compatible', model: 'gpt-5.6-luna',
     })
 
     await bench.defaultModel.saveSelection({
@@ -72,7 +72,7 @@ describe('AgentDefaultModelConfig', () => {
       model: 'deepseek-reasoner',
     })
     expect(bench.defaultModel.currentSelection()).toEqual({
-      provider: 'deepseek-official', model: 'deepseek-reasoner',
+      provider: 'gpt-compatible', model: 'deepseek-reasoner',
     })
     await bench.ctx.fiber.dispose()
   })
@@ -83,7 +83,7 @@ describe('AgentDefaultModelConfig', () => {
     expect(bench.defaultModel.currentSelection().provider).toBe('acme-gateway')
     await bench.settingsFiber.dispose()
     expect(bench.defaultModel.currentSelection()).toEqual({
-      provider: 'deepseek-official', model: 'deepseek-v4-flash',
+      provider: 'gpt-compatible', model: 'gpt-5.6-luna',
     })
     await bench.ctx.fiber.dispose()
   })

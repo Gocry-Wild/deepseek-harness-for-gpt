@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { Buffer } from 'node:buffer'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -67,18 +68,26 @@ function markers(): CommandMarkers {
 }
 
 function quoteForBash(value: string): string {
-  return `$'${value
-    .replaceAll('\\', '\\\\')
-    .replaceAll("'", "\\'")
-    .replaceAll('\r', '\\r')
-    .replaceAll('\n', '\\n')}'`
+  // Encode every UTF-8 byte as a fixed-width ANSI-C octal escape. Escaping
+  // only quotes and newlines looks sufficient until a model sends nested
+  // shell syntax: an interactive bash can then enter a continuation prompt
+  // and wait for another physical line from the PTY. Byte-only escapes keep
+  // the wrapper on one physical line and make the command text lossless for
+  // quotes, backslashes, Unicode, and embedded newlines.
+  const encoded = [...Buffer.from(value, 'utf8')]
+    .map(byte => `\\${byte.toString(8).padStart(3, '0')}`)
+    .join('')
+  return `$'${encoded}'`
 }
 
 function wrapCommand(command: string, marker: CommandMarkers): string {
   // Keep the wrapper on one physical line. An interactive bash prints PS2 for
   // embedded newlines before executing the buffer, which would leak terminal
   // prompts and marker source text into the model-facing result.
-  return `printf '%s\\n' ${quoteForBash(marker.start)}; eval -- ${quoteForBash(command)}; __dsh_persistent_bash_status=$?; printf '%s%s\\n' ${quoteForBash(marker.end)} "$__dsh_persistent_bash_status"`
+  // Markers are generated locally from an ASCII-safe alphabet, so leaving
+  // their spelling visible also lets terminal adapters recognize them before
+  // they decode the command payload.
+  return `printf '%s\\n' '${marker.start}'; eval -- ${quoteForBash(command)}; __dsh_persistent_bash_status=$?; printf '%s%s\\n' '${marker.end}' "$__dsh_persistent_bash_status"`
 }
 
 function trimTrailingNewline(text: string): string {

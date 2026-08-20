@@ -243,11 +243,13 @@
   config:
     allowParallelInProgress: true
 
-# The `web` service and its search provider stay in the host composition; only
-# the model-facing tool is per-session.
+# Responses-hosted search is exposed beside `run_code` by llm-gpt. Keeping the
+# local function out of this preset prevents the generated SDK from routing a
+# search through `ctx.web`, which requires a separately configured provider.
 - id: tool-web
   name: '@deepseek-ai/dsh-tool-web'
   config:
+    search: false
     fetch: false
     searchTimeoutMs: 60000
 

@@ -41,10 +41,10 @@ function scriptedApi(overrides: {
       history: r => ok(r, {
         events: [],
         hasMore: false,
-        modelSelection: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+        modelSelection: { provider: 'gpt-compatible', model: 'gpt-5.6-luna' },
       }),
       models: r => ok(r, {
-        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+        current: { provider: 'gpt-compatible', model: 'gpt-5.6-luna' },
         routable: true,
         groups: [],
         failures: [],
@@ -720,7 +720,7 @@ describe('config unary surface', () => {
     const seen: { method: string; payload: unknown }[] = []
     const record = recorderInto(seen)
     const view = {
-      ns: 'llm-deepseek',
+      ns: 'llm-gpt',
       schema: { uid: 1, refs: { 1: { type: 'object' } } },
       value: { baseURL: 'https://next' },
       user: { baseURL: 'https://next' },
@@ -731,11 +731,11 @@ describe('config unary surface', () => {
     const providerRow = {
       provider: 'openai',
       displayName: 'openai',
-      settingsNs: 'llm-pi-ai',
+      settingsNs: 'llm-custom',
       settingsPath: ['providers', 'openai'],
       active: false,
     }
-    const group = { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-v4-flash', name: 'Flash' }] }
+    const group = { id: 'gpt-compatible', name: 'GPT 5.6', models: [{ id: 'gpt-5.6-luna', name: 'Flash' }] }
     const api = scriptedApi({
       settings: {
         describe: record('settings.describe', r => ok(r, { writable: true, hasDocument: false, namespaces: [view] })),
@@ -760,12 +760,12 @@ describe('config unary surface', () => {
     const described = await c.settings.describe({})
     expect(described.result).toEqual({ ok: true, value: { writable: true, hasDocument: false, namespaces: [view] } })
     expect((await c.settings.openDocument({})).result).toEqual({ ok: true, value: { opened: true } })
-    const updated = await c.settings.update({ ns: 'llm-deepseek', patch: { baseURL: 'https://next' } })
+    const updated = await c.settings.update({ ns: 'llm-gpt', patch: { baseURL: 'https://next' } })
     expect(updated.result).toEqual({ ok: true, value: view })
-    const replaced = await c.settings.replace({ ns: 'llm-deepseek', section: {} })
+    const replaced = await c.settings.replace({ ns: 'llm-gpt', section: {} })
     expect(replaced.result).toEqual({ ok: true, value: view })
     const mutated = await c.settings.mutate({
-      ns: 'llm-deepseek',
+      ns: 'llm-gpt',
       ops: [{ op: 'unset', path: ['baseURL'] }],
       expectedRevision: 0,
     })
@@ -779,9 +779,9 @@ describe('config unary surface', () => {
     const models = await c.llm.models({})
     expect(models.result).toEqual({ ok: true, value: { groups: [group], failures: [] } })
     const discovered = await c.llm.discoverModels({
-      settingsNs: 'llm-pi-ai',
+      settingsNs: 'llm-custom',
       baseURL: 'https://gateway.acme.example/v1',
-      api: 'openai-completions',
+      api: 'responses',
       apiKey: 'probe-key',
     })
     expect(discovered.result).toEqual({ ok: true, value: { models: [{ id: 'acme-large', contextWindow: 65536 }] } })
@@ -791,16 +791,16 @@ describe('config unary surface', () => {
       'credentials.describe', 'credentials.set', 'credentials.unset',
       'llm.providers', 'llm.models', 'llm.discoverModels',
     ])
-    expect(seen[2]?.payload).toEqual({ ns: 'llm-deepseek', patch: { baseURL: 'https://next' } })
+    expect(seen[2]?.payload).toEqual({ ns: 'llm-gpt', patch: { baseURL: 'https://next' } })
     expect(seen[4]?.payload)
-      .toEqual({ ns: 'llm-deepseek', ops: [{ op: 'unset', path: ['baseURL'] }], expectedRevision: 0 })
+      .toEqual({ ns: 'llm-gpt', ops: [{ op: 'unset', path: ['baseURL'] }], expectedRevision: 0 })
     expect(seen[6]?.payload).toEqual({ ref: 'OPENAI_API_KEY', value: 'sk-x' })
     // The draft crosses whole, credential included: the host needs it for this
     // one interrogation and stores none of it.
     expect(seen[10]?.payload).toEqual({
-      settingsNs: 'llm-pi-ai',
+      settingsNs: 'llm-custom',
       baseURL: 'https://gateway.acme.example/v1',
-      api: 'openai-completions',
+      api: 'responses',
       apiKey: 'probe-key',
     })
   })

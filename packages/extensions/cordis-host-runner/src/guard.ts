@@ -540,6 +540,39 @@ function assertRenderedContent(value: JsonValue): ContentBlock[] {
 }
 
 /**
+ * JSON Schema's default for an object is an open property set.  The shared
+ * schema validator deliberately requires `additionalProperties` to be
+ * explicit, which is useful for first-party code but unnecessarily rejects
+ * dynamic GPT-authored Cordis plugins: OpenAI's tool examples routinely omit
+ * the keyword.  Normalize that omission at the untrusted dynamic boundary,
+ * preserving an explicitly supplied boolean (and leaving invalid values for
+ * the normal schema validator to report).
+ */
+function normalizeDynamicOutputSchema(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) return value.map(normalizeDynamicOutputSchema)
+  if (!isPlainRecord(value)) return value
+  const normalized: Record<string, JsonValue> = {}
+  for (const [key, child] of Object.entries(value)) {
+    // Only descend through schema-bearing keywords. Defaults/examples and
+    // other annotation payloads are ordinary JSON values and must remain
+    // byte-for-byte untouched even when they happen to contain `type`.
+    if (key === 'properties' && isPlainRecord(child)) {
+      normalized[key] = Object.fromEntries(
+        Object.entries(child).map(([name, schema]) => [name, normalizeDynamicOutputSchema(schema)]),
+      )
+    } else {
+      normalized[key] = key === 'items' || key === 'oneOf'
+        ? normalizeDynamicOutputSchema(child)
+        : child
+    }
+  }
+  if (normalized.type === 'object' && !Object.hasOwn(normalized, 'additionalProperties')) {
+    normalized.additionalProperties = true
+  }
+  return normalized
+}
+
+/**
  * The `harness.defineTool` handed into the sandbox: the real DSL, with `parameters` normalized
  * into a fresh host-realm ParameterSchemaSpec (raw object wrappers unwrapped,
  * required arrays mapped, and explicit DSL object openness enforced) and the tool's `execute` return normalized into the host realm
@@ -560,7 +593,7 @@ export function sandboxDefineTool(options: unknown): ToolDefinition {
     throw new Error('harness.defineTool output.presentationMeta must be a function when present')
   }
   if (typeof options.execute !== 'function') throw new Error('harness.defineTool execute must be a function')
-  const schema = cloneJson(output.schema, 'harness.defineTool output.schema')
+  const schema = normalizeDynamicOutputSchema(cloneJson(output.schema, 'harness.defineTool output.schema') as JsonValue)
   const rawExecute = options.execute as (args: unknown, exec: unknown) => Promise<unknown>
   const rawRender = output.render as (args: unknown, value: unknown) => unknown
   const rawPresentationMeta = output.presentationMeta as ((args: unknown, value: unknown) => unknown) | undefined
@@ -625,7 +658,16 @@ export function normalizeHandler(method: unknown, fn: unknown): { method: string
  */
 export function sandboxRegisterTool(ctx: Context, tool: unknown): () => void {
   assertDynamicTool(tool)
-  return ctx.tools.register(tool)
+  const tools = ctx.tools as unknown as {
+    register?: (definition: ToolDefinition) => () => void
+    registerIn?: (context: Context, definition: ToolDefinition) => () => void
+  }
+  // The public harness helper may receive the façade itself. Its `register`
+  // method resolves back to the raw Host context captured by sandboxTools;
+  // once there, registerIn makes the scope explicit for the real registry.
+  if (tools.registerIn !== undefined) return tools.registerIn(ctx, tool)
+  if (tools.register !== undefined) return tools.register(tool)
+  throw new Error('sandbox tools façade does not expose registration')
 }
 
 /**

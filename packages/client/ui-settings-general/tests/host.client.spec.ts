@@ -23,6 +23,11 @@ describe('ui-settings-general host', () => {
     expect(ctx.settings.describe().map(row => row.ns)).toContain(
       settingsNamespace(ONBOARDING_SETTINGS_NAMESPACE),
     )
+    await expect(ctx.settings.mutate(settingsNamespace(ONBOARDING_SETTINGS_NAMESPACE), [{
+      op: 'set', path: ['gptSetupDismissedVersion'], value: 'v1',
+    }])).resolves.toBeUndefined()
+    expect(ctx.settings.describe().find(row => row.ns === ONBOARDING_SETTINGS_NAMESPACE)?.value)
+      .toEqual({ gptSetupDismissedVersion: 'v1' })
     await fiber.dispose()
     expect(ctx.settings.describe().map(row => row.ns)).not.toContain(
       settingsNamespace(ONBOARDING_SETTINGS_NAMESPACE),

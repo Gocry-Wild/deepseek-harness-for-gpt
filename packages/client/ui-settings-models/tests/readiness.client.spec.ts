@@ -3,21 +3,24 @@ import { describe, expect, it } from 'vitest'
 import type { CredentialView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelsSettingsState, ProviderRow } from '../src/client/store.ts'
 import { onboardingReadiness, providerUsable } from '../src/client/store.ts'
+import {
+  GPT_SETUP_DISMISSED_FIELD, GPT_SETUP_VERSION, WELCOME_NOTICE_SETTINGS_NAMESPACE,
+} from '../src/onboarding-copy.ts'
 
 const missingCredential: CredentialView = { configured: false, writable: true }
 
 function row(overrides: Partial<ProviderRow> = {}): ProviderRow {
   return {
     entry: {
-      provider: 'deepseek-official',
-      displayName: 'DeepSeek',
-      settingsNs: 'llm-deepseek',
+      provider: 'gpt-compatible',
+      displayName: 'GPT 5.6',
+      settingsNs: 'llm-gpt',
       settingsPath: [],
       active: true,
     },
     configured: true,
     removable: false,
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    apiKeyEnv: 'GPT_API_KEY',
     credential: missingCredential,
     ...overrides,
   }
@@ -29,8 +32,8 @@ function otherRow(overrides: Partial<ProviderRow> = {}): ProviderRow {
     entry: {
       provider: 'hfai',
       displayName: 'HFAI',
-      settingsNs: 'llm-pi-ai',
-      settingsPath: ['providers', 'hfai'],
+      settingsNs: 'llm-custom',
+      settingsPath: ['profiles', 'hfai'],
       active: true,
     },
     configured: true,
@@ -83,6 +86,21 @@ describe('onboardingReadiness', () => {
 
   it('reports a missing writable effective credential', () => {
     expect(onboardingReadiness(state())).toEqual({ kind: 'credential-missing' })
+  })
+
+  it('does not prompt again after Configure later is persisted', () => {
+    expect(onboardingReadiness(state({
+      namespaces: new Map([[WELCOME_NOTICE_SETTINGS_NAMESPACE, {
+        ns: WELCOME_NOTICE_SETTINGS_NAMESPACE,
+        schema: {},
+        value: { [GPT_SETUP_DISMISSED_FIELD]: GPT_SETUP_VERSION },
+        base: {},
+        user: { [GPT_SETUP_DISMISSED_FIELD]: GPT_SETUP_VERSION },
+        applies: 'live',
+        secrets: [],
+        revision: 1,
+      }]]),
+    }))).toEqual({ kind: 'dismissed' })
   })
 
   it('ends onboarding once any other registered provider can serve requests', () => {

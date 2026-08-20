@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-/** First-run DeepSeek prompt behavior over the shared Models join. */
+/** First-run GPT prompt behavior over the shared Models join. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
 import type { RpcResponse, SettingsNamespaceView } from '@deepseek-ai/dsh-api-remotes/client'
 import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-web-react'
-import { DeepSeekOnboardingDialog } from '../src/client/DeepSeekOnboardingDialog.tsx'
-import type { DeepSeekOnboardingDialogProps } from '../src/client/DeepSeekOnboardingDialog.tsx'
+import { GptOnboardingDialog } from '../src/client/GptOnboardingDialog.tsx'
+import type { GptOnboardingDialogProps } from '../src/client/GptOnboardingDialog.tsx'
 import { ModelsSettingsStore } from '../src/client/store.ts'
 import { en } from '../src/client/locales.ts'
+import {
+  GPT_SETUP_DISMISSED_FIELD, GPT_SETUP_VERSION, MUZE_AFFILIATE_URL, WELCOME_NOTICE_SETTINGS_NAMESPACE,
+} from '../src/onboarding-copy.ts'
 
 afterEach(() => {
   cleanup()
@@ -26,7 +29,7 @@ function fail<T>(message: string): RpcResponse<T> {
   }
 }
 
-const DeepSeekConfig = Schema.object({
+const GptConfig = Schema.object({
   apiKeyEnv: Schema.string().role('credential-ref'),
   baseURL: Schema.string().pattern(/^https:\/\//),
   reasoningEffort: Schema.union(['off', 'low', 'high', 'max']),
@@ -39,14 +42,28 @@ const DeepSeekConfig = Schema.object({
   })),
 })
 
-function deepSeekNamespace(apiKeyEnv: string | null): SettingsNamespaceView {
+function gptNamespace(apiKeyEnv: string | null): SettingsNamespaceView {
   const value = apiKeyEnv === null ? {} : { apiKeyEnv }
   return {
-    ns: 'llm-deepseek',
-    schema: JSON.parse(JSON.stringify(DeepSeekConfig.toJSON())) as unknown,
+    ns: 'llm-gpt',
+    schema: JSON.parse(JSON.stringify(GptConfig.toJSON())) as unknown,
     value,
     base: value,
     user: {},
+    applies: 'live',
+    secrets: [],
+    revision: 0,
+  }
+}
+
+function onboardingNamespace(dismissedVersion?: string): SettingsNamespaceView {
+  const value = dismissedVersion === undefined ? {} : { [GPT_SETUP_DISMISSED_FIELD]: dismissedVersion }
+  return {
+    ns: WELCOME_NOTICE_SETTINGS_NAMESPACE,
+    schema: {},
+    value,
+    base: {},
+    user: value,
     applies: 'live',
     secrets: [],
     revision: 0,
@@ -66,6 +83,8 @@ function harness(options: {
   providersReject?: boolean
   setFailure?: string
   setReject?: string
+  dismissFailure?: string
+  dismissReject?: string
 } = {}) {
   if (document.getElementById('root') === null) {
     const appRoot = document.createElement('div')
@@ -73,9 +92,18 @@ function harness(options: {
     document.body.append(appRoot)
   }
   let fileConfigured = false
+  let dismissedVersion: string | undefined
   const configured = options.configured ?? (() => fileConfigured)
-  const apiKeyEnv = options.apiKeyEnv === undefined ? 'DEEPSEEK_API_KEY' : options.apiKeyEnv
-  const mutate = vi.fn(() => Promise.resolve(ok(deepSeekNamespace(apiKeyEnv))))
+  const apiKeyEnv = options.apiKeyEnv === undefined ? 'GPT_API_KEY' : options.apiKeyEnv
+  const mutate = vi.fn((payload: { ns: string; ops: Array<{ value?: unknown }> }) => {
+    if (payload.ns !== WELCOME_NOTICE_SETTINGS_NAMESPACE) {
+      return Promise.resolve(ok(gptNamespace(apiKeyEnv)))
+    }
+    if (options.dismissReject !== undefined) return Promise.reject(new Error(options.dismissReject))
+    if (options.dismissFailure !== undefined) return Promise.resolve(fail<SettingsNamespaceView>(options.dismissFailure))
+    dismissedVersion = typeof payload.ops[0]?.value === 'string' ? payload.ops[0].value : undefined
+    return Promise.resolve(ok(onboardingNamespace(dismissedVersion)))
+  })
   const set = vi.fn((_payload: { ref: string; value: string }) => {
     if (options.setReject !== undefined) return Promise.reject(new Error(options.setReject))
     if (options.setFailure !== undefined) return Promise.resolve(fail(options.setFailure))
@@ -90,9 +118,9 @@ function harness(options: {
           providers: options.provider === false
             ? []
             : [{
-              provider: 'deepseek-official',
-              displayName: 'DeepSeek',
-              settingsNs: options.providerSettingsNs ?? 'llm-deepseek',
+              provider: 'gpt-compatible',
+              displayName: 'GPT 5.6',
+              settingsNs: options.providerSettingsNs ?? 'llm-gpt',
               settingsPath: [],
               active: options.providerActive ?? true,
             }],
@@ -103,7 +131,9 @@ function harness(options: {
       describe: () => Promise.resolve(ok({
         writable: options.settingsWritable ?? true,
         hasDocument: false,
-        namespaces: options.settingsNamespace === false ? [] : [deepSeekNamespace(apiKeyEnv)],
+        namespaces: options.settingsNamespace === false
+          ? []
+          : [gptNamespace(apiKeyEnv), onboardingNamespace(dismissedVersion)],
       })),
       mutate,
     },
@@ -111,7 +141,7 @@ function harness(options: {
       describe: () => options.describeFailure === undefined
         ? Promise.resolve(ok({
           credentials: {
-            DEEPSEEK_API_KEY: {
+            GPT_API_KEY: {
               configured: configured(),
               ...configured() && options.credential?.source !== undefined
                 ? { source: options.credential.source }
@@ -128,8 +158,8 @@ function harness(options: {
   const openSection = vi.fn()
   const complete = vi.fn()
   const unusedHook = (() => { throw new Error('unused standard hook') }) as never
-  const props: DeepSeekOnboardingDialogProps = {
-    stepId: 'deepseek-official',
+  const props: GptOnboardingDialogProps = {
+    stepId: 'gpt-compatible',
     complete,
     openSection,
     useSessions: unusedHook,
@@ -145,22 +175,27 @@ function harness(options: {
   }
 }
 
-describe('DeepSeekOnboardingDialog', () => {
+describe('GptOnboardingDialog', () => {
   it('renders when the shell root is absent', async () => {
     const h = harness()
     document.getElementById('root')!.remove()
-    render(<DeepSeekOnboardingDialog {...h.props} />)
+    render(<GptOnboardingDialog {...h.props} />)
     expect(await screen.findByRole('dialog', { name: en.onboardingTitle })).toBeTruthy()
   })
 
-  it('loads a credential-only modal, inerts the product, and focuses the key', async () => {
+  it('loads endpoint setup inline, inerts the product, and focuses the key', async () => {
     const h = harness()
-    render(<DeepSeekOnboardingDialog {...h.props} />)
+    render(<GptOnboardingDialog {...h.props} />)
     expect(await screen.findByRole('dialog', { name: en.onboardingTitle })).toBeTruthy()
     expect(document.getElementById('root')?.inert).toBe(true)
     expect(screen.getByText(en.onboardingDescription)).toBeTruthy()
+    expect(screen.getByText(en.onboardingProjectNote)).toBeTruthy()
+    expect(screen.getByRole('link', { name: en.onboardingSupportLinkLabel }).getAttribute('href')).toBe(MUZE_AFFILIATE_URL)
+    expect(screen.getByText(en.onboardingSupportOnce)).toBeTruthy()
     const key = screen.getByLabelText<HTMLInputElement>(en.keyInput)
     await waitFor(() => { expect(document.activeElement).toBe(key) })
+    expect(screen.getByLabelText<HTMLInputElement>(en.baseUrl).value).toBe('https://api.openai.com/v1')
+    expect(screen.getByText(en.responsesEndpointHelp)).toBeTruthy()
     expect(screen.queryByText(en.customized)).toBeNull()
   })
 
@@ -168,7 +203,7 @@ describe('DeepSeekOnboardingDialog', () => {
     const h = harness()
     const appRoot = document.getElementById('root')!
     appRoot.inert = true
-    const view = render(<DeepSeekOnboardingDialog {...h.props} />)
+    const view = render(<GptOnboardingDialog {...h.props} />)
     await screen.findByRole('dialog')
 
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -182,7 +217,7 @@ describe('DeepSeekOnboardingDialog', () => {
 
   it('requires a non-blank key before Save and continue is available', async () => {
     const h = harness()
-    render(<DeepSeekOnboardingDialog {...h.props} />)
+    render(<GptOnboardingDialog {...h.props} />)
     await screen.findByRole('dialog')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: en.onboardingSave })
     expect(save.disabled).toBe(true)
@@ -198,7 +233,7 @@ describe('DeepSeekOnboardingDialog', () => {
       [{ setReject: 'connection lost' }, 'connection lost'],
     ] as const) {
       const h = harness(options)
-      const view = render(<DeepSeekOnboardingDialog {...h.props} />)
+      const view = render(<GptOnboardingDialog {...h.props} />)
       await screen.findByRole('dialog')
       fireEvent.change(screen.getByLabelText(en.keyInput), { target: { value: 'sk-live' } })
       fireEvent.click(screen.getByRole('button', { name: en.onboardingSave }))
@@ -206,23 +241,65 @@ describe('DeepSeekOnboardingDialog', () => {
       expect(screen.getByRole('dialog')).toBeTruthy()
       expect(screen.getByRole<HTMLButtonElement>('button', { name: en.onboardingSave }).disabled).toBe(false)
       expect(h.complete).not.toHaveBeenCalled()
-      expect(h.mutate).not.toHaveBeenCalled()
+      expect(h.mutate).toHaveBeenCalledWith({
+        ns: 'llm-gpt',
+        ops: [{ op: 'set', path: ['baseURL'], value: 'https://api.openai.com/v1' }],
+        expectedRevision: 0,
+      })
       view.unmount()
     }
   })
 
-  it('allows configure-later dismissal without opening settings', async () => {
+  it('lets first-run users replace the OpenAI URL with a Responses-compatible relay', async () => {
     const h = harness()
-    render(<DeepSeekOnboardingDialog {...h.props} />)
+    render(<GptOnboardingDialog {...h.props} />)
     await screen.findByRole('dialog')
-    fireEvent.click(screen.getByRole('button', { name: en.onboardingLater }))
-    expect(h.complete).toHaveBeenCalledOnce()
-    expect(h.openSection).not.toHaveBeenCalled()
-    expect(h.set).not.toHaveBeenCalled()
-    expect(h.mutate).not.toHaveBeenCalled()
+    const baseURL = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
+    fireEvent.change(baseURL, { target: { value: '' } })
+    expect(baseURL.value).toBe('')
+    fireEvent.change(baseURL, { target: { value: 'https://relay.example/v1' } })
+    fireEvent.change(screen.getByLabelText(en.keyInput), { target: { value: 'sk-live' } })
+    fireEvent.click(screen.getByRole('button', { name: en.onboardingSave }))
+
+    await waitFor(() => { expect(h.set).toHaveBeenCalledWith({ ref: 'GPT_API_KEY', value: 'sk-live' }) })
+    expect(h.mutate).toHaveBeenCalledWith({
+      ns: 'llm-gpt',
+      ops: [{ op: 'set', path: ['baseURL'], value: 'https://relay.example/v1' }],
+      expectedRevision: 0,
+    })
   })
 
-  it('does not block the product when DeepSeek setup is unavailable', async () => {
+  it('persists Configure later so the prompt does not return on reload', async () => {
+    const h = harness()
+    render(<GptOnboardingDialog {...h.props} />)
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: en.onboardingLater }))
+    await waitFor(() => { expect(h.complete).toHaveBeenCalledOnce() })
+    expect(h.mutate).toHaveBeenCalledWith({
+      ns: WELCOME_NOTICE_SETTINGS_NAMESPACE,
+      ops: [{ op: 'set', path: [GPT_SETUP_DISMISSED_FIELD], value: GPT_SETUP_VERSION }],
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.openSection).not.toHaveBeenCalled()
+    expect(h.set).not.toHaveBeenCalled()
+  })
+
+  it('keeps the prompt open when Configure later cannot be persisted', async () => {
+    for (const h of [
+      harness({ dismissFailure: 'settings rejected the acknowledgement' }),
+      harness({ dismissReject: 'settings connection lost' }),
+    ]) {
+      const view = render(<GptOnboardingDialog {...h.props} />)
+      await screen.findByRole('dialog')
+      fireEvent.click(screen.getByRole('button', { name: en.onboardingLater }))
+      await screen.findByText(/settings (rejected the acknowledgement|connection lost)/)
+      expect(screen.getByRole('dialog')).toBeTruthy()
+      expect(h.complete).not.toHaveBeenCalled()
+      view.unmount()
+    }
+  })
+
+  it('does not block the product when GPT setup is unavailable', async () => {
     for (const h of [
       harness({ describeFailure: 'credentials service is absent' }),
       harness({ credential: { writable: false } }),
@@ -232,7 +309,7 @@ describe('DeepSeekOnboardingDialog', () => {
       harness({ settingsNamespace: false }),
       harness({ apiKeyEnv: null }),
     ]) {
-      const view = render(<DeepSeekOnboardingDialog {...h.props} />)
+      const view = render(<GptOnboardingDialog {...h.props} />)
       await act(async () => { await h.controller.load() })
       expect(screen.queryByRole('dialog')).toBeNull()
       await waitFor(() => { expect(h.complete).toHaveBeenCalledOnce() })
@@ -247,7 +324,7 @@ describe('DeepSeekOnboardingDialog', () => {
       harness({ providerSettingsNs: '' }),
       harness({ configured: () => true, credential: { source: 'env', writable: false } }),
     ]) {
-      const view = render(<DeepSeekOnboardingDialog {...h.props} />)
+      const view = render(<GptOnboardingDialog {...h.props} />)
       await act(async () => { await h.controller.load() })
       expect(screen.queryByRole('dialog')).toBeNull()
       await waitFor(() => { expect(h.complete).toHaveBeenCalledOnce() })
@@ -257,7 +334,7 @@ describe('DeepSeekOnboardingDialog', () => {
 
   it('closes when an external credential invalidation refreshes the shared join', async () => {
     const h = harness()
-    render(<DeepSeekOnboardingDialog {...h.props} />)
+    render(<GptOnboardingDialog {...h.props} />)
     await screen.findByRole('dialog')
     h.configure()
     await act(async () => { await h.controller.load() })

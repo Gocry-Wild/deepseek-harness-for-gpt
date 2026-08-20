@@ -47,6 +47,10 @@ export interface AssembleContext {
   scope?: ScopeKey
   /** Explicit control signal for the turn that requested this assembly, when any. */
   signal?: AbortSignal
+  /** Provider selected for the model request that will consume this assembly, when known. */
+  provider?: string
+  /** Model selected for the model request that will consume this assembly, when known. */
+  model?: string
 }
 
 /** One contributed section of the system prompt (registry input). */
@@ -184,7 +188,7 @@ function compareToolNames(a: ToolSchema, b: ToolSchema): number {
 
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.persona} for its contract). */
 export interface Config {
-  /** Include the fixed DeepSeek Harness identity before the deployment persona (default true). */
+  /** Include the fixed DeepSeek Harness For GPT identity before the deployment persona (default true). */
   includeHarnessIdentity?: boolean
   /** Include dynamic runtime-context snapshots in model history (default true). */
   includeRuntimeContext?: boolean
@@ -358,7 +362,7 @@ export class SystemPrompt extends Service {
       this.section({
         name: 'harness:identity',
         order: -100,
-        text: 'You are an AI agent powered by DeepSeek Harness.',
+        text: 'You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.',
       })
     }
     this.section({

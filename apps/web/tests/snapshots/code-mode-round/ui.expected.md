@@ -16,10 +16,20 @@
   - img
   - img
   - text: Context injection @deepseek-ai/dsh-system-prompt
-- 'button "Think The user wants me to write a single `run_code` program that:"':
+- 'button "Think The user wants me to write a single run_code program that: Runs bash to echo \"CODE_ROUND_OK\" Tries to read a file \"missing.txt\" and catches the error Returns an object with both outcomes They also want me to reply \"DONE\" and stop after Let me write this program."':
   - img
   - img
-  - text: "Think The user wants me to write a single `run_code` program that:"
+  - text: Think
+  - paragraph:
+    - text: The user wants me to write a single
+    - code: run_code
+    - text: "program that:"
+  - list:
+    - listitem: Runs bash to echo "CODE_ROUND_OK"
+    - listitem: Tries to read a file "missing.txt" and catches the error
+    - listitem: Returns an object with both outcomes
+    - listitem: They also want me to reply "DONE" and stop after
+  - paragraph: Let me write this program.
 - button "Code Run bash echo and catch missing file read":
   - img
   - img
@@ -32,7 +42,8 @@
 - button "Think The program ran successfully. Let me now reply DONE as instructed.":
   - img
   - img
-  - text: Think The program ran successfully. Let me now reply DONE as instructed.
+  - text: Think
+  - paragraph: The program ran successfully. Let me now reply DONE as instructed.
 - paragraph: DONE
 - button "Copy":
   - img
@@ -47,9 +58,9 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
-- button "7% of context used"
+- button "4% of context used"
 - button "Send message" [disabled]
 - text: 1 turns · 2 steps LLM {{duration}} · Tool call {{duration}} TTFT avg {{duration}} · {{throughput}} tok/s Cache hit 52% Input 17.2K tok · Output 252 tok

@@ -11,13 +11,10 @@ import type {
 } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
-import { getPath, hasPath, nodeAtPath, rehydrateSchema } from '@deepseek-ai/dsh-client-schema-form'
-
-/**
- * Any route key walks a dict schema to the same profile node, so the lookup
- * names one that cannot collide with a configured route.
- */
-const PROBE_ROUTE = '\u0000probe'
+import { getPath, hasPath } from '@deepseek-ai/dsh-client-schema-form'
+import {
+  GPT_SETUP_DISMISSED_FIELD, GPT_SETUP_VERSION, WELCOME_NOTICE_SETTINGS_NAMESPACE,
+} from '../onboarding-copy.ts'
 
 /** One provider row the page renders. */
 export interface ProviderRow {
@@ -68,22 +65,6 @@ export function messageOf(error: unknown): string {
  */
 export function deriveKeyRef(provider: string): string {
   return `${provider.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`
-}
-
-/**
- * The wire protocols a hand-declared route may name, read out of the owning
- * namespace's own schema. This stays a schema read rather than a wire field so
- * the choices the page offers cannot drift from the ones the adapter accepts:
- * both come from the same `Config`.
- * @param namespace - the namespace view whose schema declares the profile shape.
- * @returns the protocol identifiers, or an empty list when the schema has none.
- */
-export function protocolChoices(namespace: SettingsNamespaceView | undefined): string[] {
-  if (namespace === undefined) return []
-  const node = nodeAtPath(rehydrateSchema(namespace.schema), ['providers', PROBE_ROUTE, 'api'])
-  const list = (node as { type?: string; list?: readonly { value?: unknown }[] } | undefined)
-  if (list?.type !== 'union' || list.list === undefined) return []
-  return list.list.map(entry => entry.value).filter((value): value is string => typeof value === 'string')
 }
 
 /** The credential reference a resolved profile names (its `apiKeyEnv` field). */
@@ -210,6 +191,7 @@ export type OnboardingReadiness =
   | { kind: 'loading' }
   | { kind: 'adapter-absent' }
   | { kind: 'provider-ready' }
+  | { kind: 'dismissed' }
   | { kind: 'credential-missing' }
   | {
     kind: 'unavailable'
@@ -224,9 +206,9 @@ export type OnboardingReadiness =
 /**
  * Project first-run readiness from the provider/settings/credential join used
  * by the Models page. The step exists to leave the user with a model to talk
- * to, so ANY usable provider ends it; only when none exists does the official
- * DeepSeek route — the one route the prompt can offer a key field for — decide
- * whether prompting can help. A missing official configurable-provider
+ * to, so ANY usable provider ends it; only when none exists does the primary
+ * GPT route — the one route the prompt can offer a key field for — decide
+ * whether prompting can help. A missing primary configurable-provider
  * declaration means the adapter is not repairable by navigating to Models.
  * @param state - current shared Models join snapshot.
  * @returns the onboarding state without reading a parallel fact source.
@@ -241,10 +223,14 @@ export function onboardingReadiness(state: ModelsSettingsState): OnboardingReadi
       reason: 'load-failed',
     }
   }
+  const onboarding = state.namespaces.get(WELCOME_NOTICE_SETTINGS_NAMESPACE)
+  if (getPath(onboarding?.value, [GPT_SETUP_DISMISSED_FIELD]) === GPT_SETUP_VERSION) {
+    return { kind: 'dismissed' }
+  }
   if (state.rows.some(providerUsable)) return { kind: 'provider-ready' }
   const row = state.rows.find(candidate =>
-    candidate.entry.provider === 'deepseek-official'
-    && candidate.entry.settingsNs === 'llm-deepseek'
+    candidate.entry.provider === 'gpt-compatible'
+    && candidate.entry.settingsNs === 'llm-gpt'
     && candidate.entry.settingsPath.length === 0)
   if (row === undefined) return { kind: 'adapter-absent' }
   if (!row.entry.active) {

@@ -10,10 +10,13 @@ const ONBOARDING_SETTINGS_NAMESPACE = 'ui-onboarding'
 interface OnboardingSettings {
   /** Last version acknowledged by the current product welcome step. */
   welcomeNoticeVersion?: string
+  /** GPT setup prompt version the user chose to defer. */
+  gptSetupDismissedVersion?: string
 }
 
 const OnboardingSettingsSchema: z<OnboardingSettings> = z.object({
   welcomeNoticeVersion: z.string(),
+  gptSetupDismissedVersion: z.string(),
 })
 
 /** Register the durable GUI-onboarding section when a settings provider exists. */

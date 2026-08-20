@@ -1,7 +1,6 @@
 # Invalid `--patch` overlay used to prove boot failures settle and exit.
 
-- id: llm-pi-ai
+- id: llm-gpt
   config:
-    providers:
-      - provider: openai
-        apiKey: keyless-invalid-shape
+    provider: gpt-compatible
+    models: []

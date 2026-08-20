@@ -79,6 +79,32 @@ return {
 - Client React code must use React.createElement(...); never write <Component />.
 - Do not assume that process, Buffer, window, document, fetch, native timers, or any other global is available. Query the corresponding platform's Builtins and Services first.
 
+### Dynamic model Tools: complete defineTool shape
+
+- When a dynamic Plugin registers a model Tool, always provide \`output: { schema, render }\`; \`output.schema\` is required even when the Tool returns a simple value, and \`render(args, value)\` must return content blocks such as \`[{ type: 'text', text: '...' }]\`.
+- The output schema uses the Harness ValueSchemaSpec DSL, not raw JSON Schema: for an object, use \`additionalProperties: true | false\` and mark required properties with \`required: true\` on each property. Do not put a JSON-Schema \`required: [...]\` array inside \`output.schema\`.
+- Keep \`parameters\` as the model-facing property map; mark required input properties with \`required: true\`. Return only the value described by \`output.schema\` from \`execute\`, not content blocks.
+
+\`\`\`js
+return {
+  name: 'report',
+  description: 'Build a short report.',
+  parameters: {
+    title: { type: 'string', required: true },
+    items: { type: 'array', items: { type: 'string' } },
+  },
+  output: {
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { text: { type: 'string', required: true } },
+    },
+    render(_args, value) { return [{ type: 'text', text: value.text }] },
+  },
+  execute(args) { return { text: args.title } },
+}
+\`\`\`
+
 ### Data: do not serialize live data
 
 - Services, Events, Slots, Sessions, and their derived Cordis/DSH objects are internal live data, not ordinary JSON that can be dumped.

@@ -127,6 +127,22 @@ describe('virtualManifest', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('skips an empty prefix directory left by an uninstalled optional platform package', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-notices-empty-prefix-'))
+    try {
+      const name = '@scope/pkg'
+      const store = join(root, 'store')
+      mkdirSync(join(store, `${name.replace('/', '+')}@1.0.0`), { recursive: true })
+      const installed = join(store, 'truncated-package@2.0.0', 'node_modules', name)
+      mkdirSync(installed, { recursive: true })
+      writeFileSync(join(installed, 'package.json'), JSON.stringify({ name, version: '2.0.0', license: 'MIT' }))
+
+      expect(virtualManifest(store, name)).toMatchObject({ name, version: '2.0.0', license: 'MIT' })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('parseVendoredRows', () => {

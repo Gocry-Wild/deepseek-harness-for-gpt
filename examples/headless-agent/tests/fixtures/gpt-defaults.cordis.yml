@@ -1,0 +1,22 @@
+- id: base
+  name: '@deepseek-ai/cordis-plugin-include'
+  config:
+    path: ../../cordis.yml
+    patches:
+      - id: llm-gpt
+        config:
+          baseURL: !!js process.env.DSH_SNAPSHOT_BASE_URL
+          reasoningEffort: low
+          streamIdleTimeoutMs: 150
+      - id: agent-spine
+        config:
+          agents:
+            - id: main
+              provider: gpt-compatible
+              model: gpt-5.6-luna
+              cwd: !!js process.cwd()
+          workspaceContext: false
+          persona: 'Keyless GPT Responses adapter defaults snapshot.'
+      - id: persistence
+        config:
+          root: './.sessions'

@@ -1,8 +1,20 @@
-- dialog "添加一个 API Key 开始使用":
-  - heading "添加一个 API Key 开始使用" [level=2]
-  - paragraph: 配置 DeepSeek 官方模型，即可开始使用。
+- dialog "配置 GPT Responses API 提供方":
+  - heading "配置 GPT Responses API 提供方" [level=2]
+  - paragraph: 默认填入 OpenAI 公共 API 地址；如需使用中转站，可以直接替换为兼容地址。
+  - paragraph: 这是基于 DeepSeek 开源 Harness 改造的 GPT 版本，深度融合了 OpenCode 的兼容性设计。它保留 DSH 的一切皆插件、极简模式、PTC 模式和简洁上下文；内置网络搜索默认开启，并针对 GPT 适配了工具调用、流式 Responses、思考等级和自定义 provider／中转站。本项目只支持 OpenAI Responses API，不支持 Chat Completions 或 DeepSeek 专用 API。
+  - paragraph:
+    - text: 作者在适配和测试中全程使用 Muze 中转站，体验不错，倍率也比较舒服。如果项目对你有帮助，可以通过
+    - link "Muze 注册链接支持作者":
+      - /url: https://api.muzeai.top/sign-up?aff=oEzd
+    - text: ；链接包含 aff，作者会获得少量返佣，用于持续维护项目。
+  - paragraph: 这段支持说明只在首次启动的 provider 配置流程中出现一次。点击“保存并继续”或“稍后配置”后，本次设置版本不会再次显示。
   - text: API 密钥
   - textbox "API 密钥":
     - /placeholder: 输入 API 密钥
+  - text: API 地址
+  - textbox "API 地址":
+    - /placeholder: https://api.openai.com/v1
+    - text: https://api.openai.com/v1
+  - paragraph: 示例：https://api.openai.com/v1。仅支持 OpenAI Responses API；不兼容 Chat Completions 或 DeepSeek 专用 API。
   - button "稍后配置"
   - button "保存并继续" [disabled]

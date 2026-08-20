@@ -638,7 +638,10 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
 
         if (result.error) {
           const logsText = result.logs.length > 0 ? `\nCaptured output:\n${result.logs.join('\n')}` : ''
-          throw new CodeRunFailedError(`code run failed (${result.error.kind}): ${result.error.message}${logsText}`)
+          const recovery = result.error.kind === 'exception'
+            ? '\nCorrect the program from the diagnostic and call run_code again before replying, unless the user asked to inspect that failure.'
+            : ''
+          throw new CodeRunFailedError(`code run failed (${result.error.kind}): ${result.error.message}${recovery}${logsText}`)
         }
         return {
           logs: result.logs,

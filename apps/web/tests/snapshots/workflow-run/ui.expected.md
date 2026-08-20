@@ -5,10 +5,17 @@
   - img
   - img
   - text: Context injection @deepseek-ai/dsh-system-prompt
-- button "Think The user wants me to use the workflow tool exactly once with specific parameters. Let me carefully follow the instructions:":
+- 'button "Think The user wants me to use the workflow tool exactly once with specific parameters. Let me carefully follow the instructions: args omitted (so I don''t include it) meta = { \"name\": \"snapshot-flow\", \"description\": \"one child for the snapshot\" } script = as given verbatim After it returns, reply with \"WORKFLOW_DONE\" Let me do exactly that."':
   - img
   - img
-  - text: "Think The user wants me to use the workflow tool exactly once with specific parameters. Let me carefully follow the instructions:"
+  - text: Think
+  - paragraph: "The user wants me to use the workflow tool exactly once with specific parameters. Let me carefully follow the instructions:"
+  - list:
+    - listitem: args omitted (so I don't include it)
+    - listitem: "meta = { \"name\": \"snapshot-flow\", \"description\": \"one child for the snapshot\" }"
+    - listitem: script = as given verbatim
+    - listitem: After it returns, reply with "WORKFLOW_DONE"
+  - paragraph: Let me do exactly that.
 - button "Tool call workflow ·":
   - img
   - img
@@ -23,7 +30,8 @@
 - button "Think The workflow returned successfully with the reply \"WF_CHILD_OK\". Now I need to reply with exactly \"WORKFLOW_DONE\" and stop.":
   - img
   - img
-  - text: Think The workflow returned successfully with the reply "WF_CHILD_OK". Now I need to reply with exactly "WORKFLOW_DONE" and stop.
+  - text: Think
+  - paragraph: The workflow returned successfully with the reply "WF_CHILD_OK". Now I need to reply with exactly "WORKFLOW_DONE" and stop.
 - paragraph: WORKFLOW_DONE
 - button "Copy":
   - img

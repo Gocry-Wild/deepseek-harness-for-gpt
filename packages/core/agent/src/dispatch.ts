@@ -172,5 +172,11 @@ export function emitAgentEvent<K extends AgentSubjectEvent>(
  * @returns the context to pass to `assemble()`.
  */
 export function assembleContextFor(agent: Agent, signal?: AbortSignal): AssembleContext {
-  return { agent, scope: agent, ...signal === undefined ? {} : { signal } }
+  return {
+    agent,
+    scope: agent,
+    ...agent.options.provider === undefined ? {} : { provider: agent.options.provider },
+    ...agent.options.model === undefined ? {} : { model: agent.options.model },
+    ...signal === undefined ? {} : { signal },
+  }
 }

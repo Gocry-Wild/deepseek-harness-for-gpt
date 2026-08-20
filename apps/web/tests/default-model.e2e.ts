@@ -3,13 +3,10 @@
 // session created afterwards starts from it, and a session that already logged
 // a route keeps deriving from its own log — the tier order the gateway
 // resolves on every read.
-// Zero model calls: the switch is settings/llm-domain traffic only, so there
-// is no fixture and a stray stream would fail loud because the adapter registry is empty. Both
-// routes are declared host-side (not through the UI, which has its own
-// scenario) through the pi-ai adapter the shipped tree already mounts: a
-// fixture-less scaffold registers no adapter at all, so the routes the
-// picker offers — and the one the composer must start on — have to come from
-// somewhere, and settings profiles are the product's own way to add them.
+// Zero model calls: the switch is settings/llm-domain traffic only, so the
+// scaffold masks the GPT credential and a stray stream would fail loudly.
+// Both models are declared through the shipped GPT Responses settings section;
+// the UI still exercises the product's real model-default path.
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -25,11 +22,11 @@ import { ZH_BROWSER_LOCALE, connectFreshWorkspaceZh, saveFailureShot } from './s
 const OVERLAY = fileURLToPath(new URL('./default-model.overlay.yml', import.meta.url))
 
 /** The route this scenario starts on, patched over the shipped default. */
-const START_ROUTE = 'origin-gateway'
-const START_MODEL = 'origin-large'
+const PROVIDER = 'gpt-compatible'
+const REPLACEMENT_PROVIDER = 'replacement-gateway'
+const START_MODEL = 'gpt-5.6-luna'
 /** The route the switch lands on, which then becomes the saved default. */
-const ROUTE = 'acme-gateway'
-const MODEL = 'acme-large'
+const MODEL = 'gpt-5.6-sol'
 
 describe('web e2e: the composer model switch is the default for later sessions', () => {
   let scaffold: WebScaffold
@@ -58,26 +55,17 @@ describe('web e2e: the composer model switch is the default for later sessions',
   }
 
   beforeAll(async () => {
-    scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY })
-    // Two routes so the picker has somewhere to start and somewhere to go.
-    // Declared through the settings seam rather than the Models page: this
-    // scenario is about the composer, and the declaring flow is covered by
-    // models-settings.e2e.
-    await scaffold.ctx.settings.update(settingsNamespace('llm-pi-ai'), {
-      providers: {
-        [START_ROUTE]: {
-          displayName: 'Origin Gateway',
-          api: 'openai-completions',
-          baseURL: 'https://gateway.origin.example/v1',
-          models: [{ id: START_MODEL, name: 'Origin Large' }],
-        },
-        [ROUTE]: {
-          displayName: 'Acme Gateway',
-          api: 'openai-completions',
-          baseURL: 'https://gateway.acme.example/v1',
-          models: [{ id: MODEL, name: 'Acme Large' }],
-        },
-      },
+    scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY, gptMissingCredential: true })
+    // Luna and Sol share one configurable GPT route, so model choice remains
+    // independent from the relay endpoint and reasoning level.
+    await scaffold.ctx.settings.update(settingsNamespace('llm-gpt'), {
+      provider: PROVIDER,
+      displayName: 'GPT Gateway',
+      baseURL: 'https://gateway.acme.example/v1',
+      models: [
+        { id: START_MODEL, name: 'GPT 5.6 Luna' },
+        { id: MODEL, name: 'GPT 5.6 Sol' },
+      ],
     })
     browser = await chromium.launch()
     page = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: ZH_BROWSER_LOCALE })
@@ -100,7 +88,7 @@ describe('web e2e: the composer model switch is the default for later sessions',
     // leaves behind: its own logged route.
     const loggedId = await createSession('default-model-logged')
     scaffold.ctx.sessions.get(SessionId(loggedId))?.append('request/header', {
-      header: { config: { provider: START_ROUTE, model: START_MODEL } },
+      header: { config: { provider: PROVIDER, model: START_MODEL } },
       reason: 'initial',
     })
 
@@ -108,7 +96,7 @@ describe('web e2e: the composer model switch is the default for later sessions',
     await trigger.waitFor({ timeout: 15_000 })
     await trigger.click()
     await page.getByRole('menuitem', { name: /模型/ }).click()
-    await page.getByRole('menuitemradio', { name: 'Acme Large' }).click()
+    await page.getByRole('menuitemradio', { name: 'GPT 5.6 Sol' }).click()
 
     // The switch is what sets the default: the shared Agent-route settings section
     // now names it, beside the provider profiles the Models page writes.
@@ -117,14 +105,14 @@ describe('web e2e: the composer model switch is the default for later sessions',
       { timeout: 10_000 },
     ).toContain('agent-default-model:')
     const document = await readFile(join(scaffold.harnessHome, 'settings.yaml'), 'utf8')
-    expect(document).toContain(`provider: ${ROUTE}`)
+    expect(document).toContain(`provider: ${PROVIDER}`)
     expect(document).toContain(`model: ${MODEL}`)
 
     // A session created after the switch starts from it...
     expect(await currentOf(await createSession('default-model-after')))
-      .toEqual({ provider: ROUTE, model: MODEL })
+      .toEqual({ provider: PROVIDER, model: MODEL, reasoningEffort: 'high' })
     // ...while the one holding a logged route keeps deriving from its log.
-    expect(await currentOf(loggedId)).toEqual({ provider: START_ROUTE, model: START_MODEL })
+    expect(await currentOf(loggedId)).toEqual({ provider: PROVIDER, model: START_MODEL })
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 
@@ -133,11 +121,15 @@ describe('web e2e: the composer model switch is the default for later sessions',
     const box = page.locator('textarea[data-input-phase], textarea').first()
     await expect.poll(async () => box.isEnabled(), { timeout: 10_000 }).toBe(true)
 
-    // What removing the provider on the Models page leaves behind: the saved
-    // default still names the route, and nothing serves it any more.
-    // `replace`, not `update`: a merge patch of `{providers: {}}` leaves every
-    // stored profile in place.
-    await scaffold.ctx.settings.replace(settingsNamespace('llm-pi-ai'), { providers: {} })
+    // What changing the provider id in the Models page leaves behind: the
+    // saved default still names the old route, while the GPT adapter now owns
+    // only the replacement route.
+    await scaffold.ctx.settings.replace(settingsNamespace('llm-gpt'), {
+      provider: REPLACEMENT_PROVIDER,
+      displayName: 'Replacement GPT Gateway',
+      baseURL: 'https://gateway.acme.example/v1',
+      models: [{ id: START_MODEL, name: 'GPT 5.6 Luna' }],
+    })
 
     await expect.poll(async () => box.isEnabled(), { timeout: 15_000 }).toBe(false)
     expect(await box.getAttribute('placeholder')).toBe('当前模型不可用，请先选择模型')
@@ -154,13 +146,13 @@ describe('web e2e: the composer model switch is the default for later sessions',
     })
     expect(refused.result).toMatchObject({ ok: false, error: { code: 'model-unavailable' } })
 
-    // The way out stays open. Locking the model seat with everything else
-    // would leave the composer asking for the one thing it prevents.
+    // The way out stays open: selecting the remaining model restores a valid
+    // default without touching the model-call path.
     const seat = page.getByRole('button', { name: /^选择模型/ })
     expect(await seat.isEnabled()).toBe(true)
     await seat.click()
     await page.getByRole('menuitem', { name: /模型/ }).click()
-    await page.getByRole('menuitemradio').first().click()
+    await page.getByRole('menuitemradio', { name: 'GPT 5.6 Luna' }).click()
     await expect.poll(async () => box.isEnabled(), { timeout: 15_000 }).toBe(true)
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)

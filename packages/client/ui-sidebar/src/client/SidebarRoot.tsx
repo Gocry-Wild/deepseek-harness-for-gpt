@@ -138,9 +138,10 @@ export function SidebarRoot({
             onClick={() => { startSession() }}
           >
             <BrandWordmark />
+            <span className={css.brandSuffix} aria-hidden="true">For GPT</span>
           </button>
         )}
-        {/* Rail resting state is the whale mark; hovering swaps in the panel
+        {/* Rail resting state is the DeepSeek mark; hovering swaps in the panel
             icon (the expand affordance, figma sidebar-hover flow). */}
         <Tooltip label={collapsed ? t('toggle.open') : t('toggle.collapse')} delayMs={500}>
           <button

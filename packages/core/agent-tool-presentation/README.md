@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The row an [agent preset](../../preset/agent-presets/README.md) carries to say which form of its tools the model sees: `native` (every schema), `code` (only `run_code` plus a generated TypeScript SDK), or `both`.
+The row an [agent preset](../../preset/agent-presets/README.md) carries to say which form of its registry-backed tools the model sees: `native` (every schema), `code` (`run_code` plus a generated TypeScript SDK), or `both`. Provider-hosted tools appended later by an LLM adapter are outside this selection.
 
 ## Why a row rather than a registry
 
@@ -20,7 +20,7 @@ One agent declares one presentation. A second declaration in the same compositio
 
 ## Model Experience
 
-Indirectly, through the projection it selects in `dsh-tools`: `code` presents `run_code` plus a generated SDK section and the rule that only `run_code` may be called directly, `native` presents every tool schema. The selection also decides what may EXECUTE: under `code` the registry resolves a model-direct call naming any other tool to `UNKNOWN_TOOL`, so this row is what keeps the announced surface and the callable surface the same for every agent it covers ([executor-collapse note](../../../.agents/notes/implemented/bug-fix/2026-08-07-code-mode-executor-collapse.md)).
+Indirectly, through the projection it selects in `dsh-tools`: `code` presents `run_code` plus a generated SDK section and the rule that `run_code` is the only registry-backed Harness function called directly, while `native` presents every registered tool schema. The selection also decides what registered tool may EXECUTE: under `code` the registry resolves a model-direct call naming any other registered tool to `UNKNOWN_TOOL`, so this row keeps the announced registry projection and its callable path aligned for every agent it covers ([executor-collapse note](../../../.agents/notes/implemented/bug-fix/2026-08-07-code-mode-executor-collapse.md)). An adapter-added hosted tool remains a direct model call and is never available through the worker's `tools` object.
 
 #### KV Cache effect
 

@@ -13,9 +13,9 @@ Before waiting, the plugin appends a non-surface `llm/retry` event with the shar
 The separately published `./invariant` companion checks that every scheduled retry names the current open turn and latest closed step, matches the failed request's durable provider, carries non-empty provider and policy identities, has mode-specific bounds, a unique step record, the correct provider-policy retry number, and a bounded timer delay. It also requires each `llm/retry-started` event to name one prior scheduled attempt with the same `retryId`, turn, step, and retry number, and rejects repeated started events. Full jitter may schedule zero milliseconds at its lower boundary.
 
 ```yaml
-- name: '@deepseek-ai/dsh-llm-deepseek'
+- name: '@deepseek-ai/dsh-llm-gpt'
   config:
-    apiKeyEnv: DEEPSEEK_API_KEY
+    apiKeyEnv: GPT_API_KEY
     retryPolicy:
       mode: always
       backoff:
@@ -26,7 +26,7 @@ The separately published `./invariant` companion checks that every scheduled ret
 - name: '@deepseek-ai/dsh-llm-retry'
 ```
 
-The executor has no policy config. Multi-provider adapters such as `dsh-llm-pi-ai` place `retryPolicy` inside each provider profile, avoiding a second provider-name list.
+The executor has no policy config. The GPT Responses adapter places `retryPolicy` in its route profile, so retry ownership stays beside the endpoint it governs.
 
 ## Model Experience
 

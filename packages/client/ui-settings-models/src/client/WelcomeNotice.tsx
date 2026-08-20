@@ -9,6 +9,7 @@ import type { WelcomeNoticeState, WelcomeNoticeStore } from './welcome-store.ts'
 import type { en } from './locales.ts'
 import { OnboardingModal } from './OnboardingModal.tsx'
 import css from './WelcomeNotice.module.css'
+import { MUZE_AFFILIATE_URL } from '../onboarding-copy.ts'
 
 /** Registration-side dependencies of {@link WelcomeNotice}. */
 export interface WelcomeNoticeInjected {
@@ -60,6 +61,14 @@ export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
     <OnboardingModal title={t('welcomeTitle')} focusTitle>
       <div className={css.copy}>
         {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        <p>
+          {t('welcomeSupportBeforeLink')}{' '}
+          <a href={MUZE_AFFILIATE_URL} target="_blank" rel="noreferrer">
+            {t('welcomeSupportLinkLabel')}
+          </a>
+          {t('welcomeSupportAfterLink')}
+        </p>
+        <p className={css.once}>{t('welcomeSupportOnce')}</p>
       </div>
       {state.error === null ? null : <p className={css.error} role="alert">{t('welcomeError')}</p>}
       <div className={css.actions}>

@@ -17,15 +17,22 @@ import { guardedPlugin } from './guard.ts'
  * @param group - the `cordis-dynamic` group fiber every host half hangs under.
  * @param plugin - the plugin the sandbox returned; wrapped with the registration guard before starting.
  * @param reportGuardFailure - reports post-activation Host guard rejections to the owning Agent.
+ * @param hostCtx - optional Agent-owned context used as the registration scope.
  * @returns the settled child fiber (possibly pending on unsatisfied `inject`).
  */
 export async function startHostHalf(
   group: Fiber,
   plugin: Plugin,
   reportGuardFailure: (error: Error) => void,
+  hostCtx?: Context,
 ): Promise<Fiber> {
   await group.await()
-  const fiber = group.ctx.plugin(guardedPlugin(plugin, reportGuardFailure))
+  // Dynamic packages belong to the Agent that owns the run. The shared group
+  // remains the readiness barrier, while agent.ctx is the lifecycle and scope
+  // boundary for registrations made by the package (notably dynamic tools).
+  // The fallback keeps this helper usable by host-only fixtures that provide a
+  // minimal Agent-shaped value without a context.
+  const fiber = (hostCtx ?? group.ctx).plugin(guardedPlugin(plugin, reportGuardFailure))
   try {
     await fiber.await()
   } catch (error) {

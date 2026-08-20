@@ -883,7 +883,7 @@ describe('connected generation', () => {
     api.onHistory = () => Promise.resolve(ok({
       events: entries(plainTurn(0, 0, 'a', 'b')) as never[],
       hasMore: false,
-      modelSelection: { provider: 'deepseek-official', model: 'deepseek-chat' },
+      modelSelection: { provider: 'gpt-compatible', model: 'deepseek-chat' },
     }))
     const manager = new SessionManager(api, fakeRemote())
     const openedSession = manager.get(S1)

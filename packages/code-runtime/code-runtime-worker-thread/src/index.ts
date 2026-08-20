@@ -83,6 +83,15 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
  */
 const STRIP_WRAP = { prefix: 'async function __dsh_program__() {\n', suffix: '\n}' } as const
 
+/** Maximum source-line width included in a pre-worker syntax diagnostic. */
+const MAX_SYNTAX_SOURCE_CHARS = 160
+
+interface TypeStripLocation {
+  line: number
+  column: number
+  width: number
+}
+
 /** One in-flight run's host-side state, tracked for disposal. */
 interface LiveRun {
   worker: Worker
@@ -108,6 +117,42 @@ const WORKER_PATH = fileURLToPath(new URL(new URL(import.meta.url).pathname.ends
 /** Render an unknown thrown value as a message, `Error` or not. */
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** Read Node's source excerpt location without exposing its internal stack. */
+function typeStripLocation(error: unknown): TypeStripLocation | undefined {
+  const stack = error instanceof Error ? error.stack : undefined
+  if (stack === undefined) return undefined
+  const lines = stack.split(/\r?\n/)
+  const locationIndex = lines.findIndex(line => /^:\d+$/.test(line.trim()))
+  if (locationIndex < 0) return undefined
+  const locationLine = lines[locationIndex]
+  if (locationLine === undefined) return undefined
+  const line = Number(locationLine.trim().slice(1))
+  if (!Number.isSafeInteger(line) || line < 1) return undefined
+  const caretIndex = lines.findIndex((candidate, index) => index > locationIndex && /^\s*\^+\s*$/.test(candidate))
+  if (caretIndex < 0) return { line, column: 0, width: 1 }
+  const caret = lines[caretIndex]
+  if (caret === undefined) return { line, column: 0, width: 1 }
+  const marker = caret.trim()
+  return { line, column: caret.length - caret.trimStart().length, width: marker.length }
+}
+
+/** Add a bounded model-source diagnostic to a type-strip failure. */
+function typeStripDiagnostic(error: unknown, program: string): string {
+  const sourceLines = program.split(/\r?\n/)
+  const location = typeStripLocation(error)
+  const wrapperLines = STRIP_WRAP.prefix.split('\n').length - 1
+  const reportedLine = (location?.line ?? wrapperLines + 1) - wrapperLines
+  const line = Math.min(Math.max(reportedLine, 1), Math.max(sourceLines.length, 1))
+  const source = sourceLines[line - 1] ?? ''
+  const rawColumn = location?.line === line + wrapperLines ? location.column : source.length
+  const column = Math.min(Math.max(rawColumn, 0), source.length)
+  const start = Math.max(0, Math.min(column - Math.floor(MAX_SYNTAX_SOURCE_CHARS / 2), source.length - MAX_SYNTAX_SOURCE_CHARS))
+  const excerpt = source.slice(start, start + MAX_SYNTAX_SOURCE_CHARS)
+  const caretWidth = Math.max(1, Math.min(location?.width ?? 1, excerpt.length - (column - start) || 1))
+  const caret = `${' '.repeat(column - start)}${'^'.repeat(caretWidth)}`
+  return `${messageOf(error)} (program line ${line})\n${line} | ${excerpt}\n  | ${caret}`
 }
 
 /** Resolve after a worker pipe emits all queued data, or closes/errors during termination. */
@@ -305,7 +350,7 @@ export class WorkerThreadCodeRuntime extends CodeRuntime {
       // A program that does not survive the type-strip (syntax error,
       // non-erasable syntax like `enum`) is a program failure, reported the
       // same way a thrown exception would be — and no worker ever spawns.
-      return this.failureBeforeWorker({ kind: 'exception', message: messageOf(error) })
+      return this.failureBeforeWorker({ kind: 'exception', message: typeStripDiagnostic(error, request.program) })
     }
 
     return await this.execute(request, code, bindings)

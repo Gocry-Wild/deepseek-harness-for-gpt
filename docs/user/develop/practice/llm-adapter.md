@@ -141,14 +141,9 @@ The first argument lists provider routes handled by the adapter. `GenerateOption
         model: my-model-v1
 ```
 
-## Reference implementations
+## Reference implementation
 
-The repository contains complete implementations:
-
-- `packages/llm/llm-deepseek/` — DeepSeek API adapter using the OpenAI-compatible format
-- `packages/llm/llm-pi-ai/` — Pi AI adapter using a different API format
-
-Compare the two shipped adapters to see the same harness contract implemented over different provider SDKs.
+The repository's complete implementation is `packages/llm/llm-gpt/`: a direct OpenAI-compatible GPT Responses adapter. New adapters must preserve the same provider-neutral stream, replay, error, and cancellation contracts.
 
 ## Error handling
 

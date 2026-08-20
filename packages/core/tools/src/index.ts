@@ -55,7 +55,7 @@ const COLLAPSE_SECTION_ORDER = 99
  * (the call fails) and the route (inside the program), because a rule the
  * model can only discover by being denied is one it corrects too late.
  */
-const CODE_ONLY_INSTRUCTION = `\`${RUN_CODE_NAME}\` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.`
+const CODE_ONLY_INSTRUCTION = `\`${RUN_CODE_NAME}\` is the only Harness function you can call directly — call every tool declared in the SDK from inside the program. Provider-hosted tools that appear in the request but not in the SDK, such as hosted web search, are called directly instead and are unavailable through \`tools\` inside the program.`
 
 const SDK_RENDERERS: Record<string, (schemas: ToolSdkSchema[]) => string> = {
   typescript: renderToolsSdk,
@@ -602,8 +602,11 @@ export type PostToolDecision =
 /**
  * Best-effort human-readable message from an arbitrary thrown value: Error
  * instances use `.message`; non-Error objects with a string `message`
- * property (e.g. `throw { message: 'denied' }`) use it too; everything else
- * is stringified.
+ * property (e.g. `throw { message: 'denied' }`) use it too. Objects with a
+ * custom `toString` keep that representation (and its hostile-value guard);
+ * other objects are JSON-stringified so a rejected PTY/API envelope never
+ * collapses to the unhelpful native `[object Object]` text. Primitives use
+ * normal string coercion.
  */
 function errorMessage(error: unknown): string {
   try {
@@ -611,6 +614,20 @@ function errorMessage(error: unknown): string {
     if (typeof error === 'object' && error !== null
       && 'message' in error && typeof error.message === 'string') {
       return error.message
+    }
+    if (typeof error === 'object' && error !== null) {
+      const ownToString: unknown = Object.hasOwn(error, 'toString')
+        ? Reflect.get(error, 'toString')
+        : undefined
+      if (typeof ownToString === 'function') {
+        const rendered: unknown = Reflect.apply(ownToString, error, [])
+        return typeof rendered === 'string' ? rendered : '<unprintable thrown value>'
+      }
+      try {
+        return JSON.stringify(error)
+      } catch {
+        return '<unserializable thrown object>'
+      }
     }
     return String(error)
   } catch {
@@ -1035,6 +1052,20 @@ export class ToolRuntime extends Service {
    * @returns the exact disposer that unregisters the tool.
    */
   register(definition: ToolDefinition): () => void {
+    return this.registerIn(this.ctx, definition)
+  }
+
+  /**
+   * Register using an explicit owning context. Cordis may inject a service
+   * instance into a child plugin without preserving the receiver context that
+   * supplied it; sandboxed dynamic packages therefore pass their real Host
+   * context explicitly so scoped tools cannot silently land in the global
+   * layer.
+   * @param context - the context whose scope owns the registration effect.
+   * @param definition - tool schema, execution, and optional presentation callbacks.
+   * @returns the exact disposer that unregisters the tool.
+   */
+  registerIn(context: Context, definition: ToolDefinition): () => void {
     const name = definition.name
     const output = (definition as Partial<ToolDefinition>).output
     if (output === undefined || typeof output !== 'object'
@@ -1055,7 +1086,7 @@ export class ToolRuntime extends Service {
       throw new Error(`tool name "${RUN_CODE_NAME}" is reserved for the Code Mode presentation transport and cannot be registered or shadowed`)
     }
     return this.layers.effect(
-      this.ctx,
+      context,
       layer => layer.tools.insert(name, definition),
       { label: 'tools.register()' },
     )

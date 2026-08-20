@@ -19,14 +19,10 @@ SMOKE = runpy.run_path(ROOT / "scripts" / "smoke-python-runtime.py")
 )
 def test_child_prompt_precedes_runtime_context(prompt_name: str, expected: str) -> None:
     chunks = SMOKE["completion_chunks"]({
-        "messages": [
+        "input": [
             {"role": "user", "content": SMOKE[prompt_name]},
             {"role": "user", "content": "Current runtime context"},
         ],
     })
 
-    assert any(
-        choice.get("delta", {}).get("content") == expected
-        for chunk in chunks
-        for choice in chunk.get("choices", [])
-    )
+    assert any(chunk.get("type") == "response.output_text.delta" and chunk.get("delta") == expected for chunk in chunks)

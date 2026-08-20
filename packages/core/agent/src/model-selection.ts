@@ -39,6 +39,10 @@ export interface ModelSelectionRef {
 export function installModelSelection(agentCtx: Context, selection: ModelSelectionRef): () => void {
   const disposeAssembly = agentCtx.on('system-prompt/assemble', async (_assembly, _context, next) => {
     const selected = selection.current
+    if (selected !== undefined) {
+      _context.provider = selected.provider
+      _context.model = selected.model
+    }
     const assembled = await next()
     selection.assembled = selected
     if (selected === undefined) return assembled

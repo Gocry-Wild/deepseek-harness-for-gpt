@@ -1,5 +1,12 @@
-- dialog "内测声明":
-  - heading "内测声明" [level=2]
-  - paragraph: DeepSeek Harness 目前的 0.1 版本仍处在面向 Harness 开发者进行测试的阶段，还有许多地方需要持续改进和打磨，希望听取广大开发者的反馈建议。预计 DeepSeek Harness 的核心插件以及基础 API 都会在接下来的一段时间内快速迭代、持续演化。
-  - paragraph: 我们期待与全球开发者一起，在开源、开放、可复用、可组合的基础设施之上，共同探索智能上限。欢迎全球 Harness 开发者加入 DSH 插件生态。
+- dialog "项目说明":
+  - heading "项目说明" [level=2]
+  - paragraph: DeepSeek Harness 是 DeepSeek 已开源的 Harness 项目。本项目是基于它改造的 DeepSeek Harness For GPT，主力适配 GPT 5.6 Luna 与 GPT 5.6 Sol 的 OpenAI Responses API。
+  - paragraph: 这次改造保留了 DSH 的一切皆插件、极简模式、PTC 模式和简洁上下文，并深度融合了 OpenCode 的工具调用与兼容性思路。内置网络搜索默认开启，工具调用、流式 Responses、思考等级和自定义 provider／中转站也都针对 GPT 做了适配。
+  - paragraph: 项目只支持 OpenAI Responses API，不支持 Chat Completions 或 DeepSeek 专用 API。作者在适配和测试过程中全程使用 Muze 中转站，实际使用体验不错，倍率也比较舒服。Muze 只是作者使用的中转站示例，不会绑定到项目。
+  - paragraph:
+    - text: 如果项目对你有帮助，可以通过
+    - link "Muze 注册链接支持作者":
+      - /url: https://api.muzeai.top/sign-up?aff=oEzd
+    - text: ；链接包含 aff，作者会获得少量返佣，用于持续维护项目。
+  - paragraph: 这段支持说明只在首次启动的 provider 配置流程中出现一次。
   - button "继续"

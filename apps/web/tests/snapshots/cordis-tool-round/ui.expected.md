@@ -19,7 +19,8 @@
 - button "Think I will inspect the current Session's dynamic Cordis Plugins before defining the snapshot Package.":
   - img
   - img
-  - text: Think I will inspect the current Session's dynamic Cordis Plugins before defining the snapshot Package.
+  - text: Think
+  - paragraph: I will inspect the current Session's dynamic Cordis Plugins before defining the snapshot Package.
 - 'button "Tool call cordis_inspect_self · {}"':
   - img
   - img
@@ -27,7 +28,8 @@
 - button "Think No dynamic Plugins are present, so I will define the requested Host and Client Package.":
   - img
   - img
-  - text: Think No dynamic Plugins are present, so I will define the requested Host and Client Package.
+  - text: Think
+  - paragraph: No dynamic Plugins are present, so I will define the requested Host and Client Package.
 - button "Register Cordis Plugin snapshot noop does nothing, for the snapshot Ready" [expanded]:
   - img
   - text: Register Cordis Plugin snapshot noop does nothing, for the snapshot Ready
@@ -43,7 +45,8 @@
 - button "Think The Host returned snap-1/pkg-1, so I will request its first activation.":
   - img
   - img
-  - text: Think The Host returned snap-1/pkg-1, so I will request its first activation.
+  - text: Think
+  - paragraph: The Host returned snap-1/pkg-1, so I will request its first activation.
 - img
 - text: Run Cordis Plugin snap-1 · pkg-1 Ready
 - button "Inspect"
@@ -51,7 +54,8 @@
 - button "Think The activation request has been submitted, so I will return the requested readiness marker.":
   - img
   - img
-  - text: Think The activation request has been submitted, so I will return the requested readiness marker.
+  - text: Think
+  - paragraph: The activation request has been submitted, so I will return the requested readiness marker.
 - paragraph: CORDIS_UI_READY
 - button "Copy":
   - img
@@ -91,8 +95,8 @@
 - button "Commands":
   - img
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash":
-  - text: DeepSeek-V4-Flash
+- button "Select model, current GPT 5.6 Luna":
+  - text: GPT 5.6 Luna
   - img
 - button "0% of context used"
 - button "Send message" [disabled]

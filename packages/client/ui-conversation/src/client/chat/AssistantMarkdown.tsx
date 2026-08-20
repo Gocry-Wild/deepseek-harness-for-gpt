@@ -20,6 +20,15 @@ import { messageImageLabels } from '../image-labels.ts'
 import { ReasoningRow } from './ReasoningRow.tsx'
 import css from './AssistantMarkdown.module.css'
 
+// A few OpenAI-compatible relays copy ChatGPT's private citation placeholders
+// into persisted output instead of returning Responses annotations. The LLM
+// adapter strips new output; this display guard also repairs older transcripts.
+const RELAY_CITATION_MARKER = /cite(?:[^]*)*/gu
+
+function cleanRelayCitationMarkers(text: string): string {
+  return text.replace(RELAY_CITATION_MARKER, '')
+}
+
 export interface AssistantMarkdownProps {
   blocks: readonly AssistantBlock[]
   streaming: boolean
@@ -58,7 +67,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
         rendered.push(
           <MarkdownText
             key={i}
-            text={block.text}
+            text={cleanRelayCitationMarkers(block.text)}
             streaming={streaming}
             codeLabels={codeLabels}
             fileMentions={mentions}

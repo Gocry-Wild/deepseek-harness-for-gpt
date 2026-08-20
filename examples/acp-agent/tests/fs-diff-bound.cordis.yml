@@ -2,7 +2,7 @@
 # the fs backend's overwrite diff-basis limit shrunk so a modest replacement
 # crosses the exclusive bound and the write result falls back to a whole-file
 # diff. A config patch replaces the row's whole config, so `cwd` is restated
-# verbatim, and the acp-agent restatement re-pins `deepseek-v4-flash` to match
+# verbatim, and the acp-agent restatement re-pins `gpt-5.6-luna` to match
 # the recorded corpus and its pinned request headers.
 - id: base
   name: '@deepseek-ai/cordis-plugin-include'
@@ -12,8 +12,8 @@
       - id: acp-agent
         name: '@deepseek-ai/dsh-acp-demo'
         config:
-          provider: deepseek-official
-          model: deepseek-v4-flash
+          provider: gpt-compatible
+          model: gpt-5.6-luna
           persistenceRoot: !!js process.env.DSH_SNAPSHOT_SESSIONS_ROOT ?? './.sessions'
           persistenceCompression: !!js "process.env.DSH_SNAPSHOT === undefined ? 'zstd' : 'none'"
           workspaceContext:

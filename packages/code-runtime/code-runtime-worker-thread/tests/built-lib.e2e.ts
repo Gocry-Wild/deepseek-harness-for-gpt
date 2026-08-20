@@ -54,4 +54,36 @@ describe.skipIf(!built)('built lib real load path (plain node)', () => {
     })
     expect(result.logs).toContain('halfway 42')
   })
+
+  it('reports model-source syntax locations through the built lib entry', async () => {
+    const script = `
+      const { Context } = await import('@deepseek-ai/cordis')
+      const { WorkerThreadCodeRuntime } = await import('@deepseek-ai/dsh-code-runtime-worker-thread')
+      const ctx = new Context()
+      await ctx.plugin(WorkerThreadCodeRuntime, {})
+      const result = await ctx.codeRuntime.run({
+        program: "const okay = 1\\nconst broken = { command: \\\"printf\\\" \\\"description\\\": \\\"run command\\\" };\\nreturn okay",
+        bindings: [],
+      })
+      console.log(JSON.stringify(result))
+      process.exit(0)
+    `
+    const { exitCode, stdout, stderr } = await execa(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: pkgDir,
+      stdin: 'ignore',
+      timeout: 55_000,
+      killSignal: 'SIGKILL',
+      reject: false,
+    })
+
+    expect(exitCode, `stderr:\n${stderr}`).toBe(0)
+    const lastLine = stdout.trim().split('\n').at(-1) ?? ''
+    const result = JSON.parse(lastLine) as { error?: { kind?: string; message?: string } }
+    expect(result.error?.kind).toBe('exception')
+    expect(result.error?.message).toContain("Expected ',', got 'string literal'")
+    expect(result.error?.message).toContain('(program line 2)')
+    expect(result.error?.message).toContain('2 | const broken = { command: "printf" "description": "run command" };')
+    expect(result.error?.message).toMatch(/\n  \|\s+\^+/)
+    expect(result.error?.message).not.toMatch(/node:internal|at parseTypeScript|at stripTypeScriptTypes/)
+  })
 })

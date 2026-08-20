@@ -108,6 +108,12 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
           viewBox="0 0 182 24"
           width="182"
         />
+        <span
+          aria-hidden="true"
+          class="brandSuffix"
+        >
+          For GPT
+        </span>
       </button>
       <button
         aria-label="Collapse sidebar"
@@ -201,6 +207,12 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
           viewBox="0 0 182 24"
           width="182"
         />
+        <span
+          aria-hidden="true"
+          class="brandSuffix"
+        >
+          For GPT
+        </span>
       </button>
       <button
         aria-label="收起侧边栏"

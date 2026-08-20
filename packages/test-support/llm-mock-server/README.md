@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-A scriptable OpenAI-compatible HTTP/SSE server for exercising real LLM adapters, the agent loop, and recovery policy without a provider key. It accepts `POST /chat/completions` and `POST /v1/chat/completions`; each accepted request consumes one configured behavior in arrival order. Invalid methods, paths, bearer tokens, and JSON do not consume the script.
+A scriptable OpenAI-compatible Responses HTTP/SSE server for exercising the GPT Responses adapter, the agent loop, and recovery policy without a provider key. It accepts `POST /responses` and `POST /v1/responses`; each accepted request consumes one configured behavior in arrival order. Invalid methods, paths, bearer tokens, and JSON do not consume the script.
 
 The library entry exports `startMockLlmServer(options)`, behavior and telemetry types, the default random stress weights, the accepted Node timer bound, and a running handle with the bound `baseURL`, generated or configured `randomSeed`, captured requests, and idempotent `close()`. Closing force-terminates stalled connections.
 
@@ -18,11 +18,11 @@ pnpm run mock:llm -- \
   --partial-text "discard this half"
 ```
 
-Point the shipping DeepSeek adapter at the server; it appends `/chat/completions` to the configured base:
+Point the GPT Responses adapter at the server; it appends `/responses` to the configured base:
 
 ```sh
-DEEPSEEK_BASE_URL=http://127.0.0.1:8000/v1 \
-DEEPSEEK_API_KEY=mock-key \
+GPT_BASE_URL=http://127.0.0.1:8000/v1 \
+GPT_API_KEY=mock-key \
 pnpm dsh --profile headless "test provider recovery"
 ```
 
@@ -38,8 +38,8 @@ The repository script writes JSONL to stdout: a `ready` record carries the `/v1`
 | `stream_disconnect` | Send SSE headers, then reset before the first event |
 | `partial_disconnect` | Send text deltas, then reset the socket |
 | `stall` | Send SSE headers and remain idle until client/server cancellation |
-| `empty` | Send a valid content-less stop and `[DONE]` |
-| `empty_body` / `stream_eof` / `partial_eof` | End cleanly without the required `[DONE]` boundary |
+| `empty` | Send a valid content-less `response.completed` event |
+| `empty_body` / `stream_eof` / `partial_eof` | End cleanly without the required Responses terminal event |
 | `malformed_json` / `malformed_event` | Send invalid SSE JSON or an invalid provider chunk shape |
 | `rate_limit` / `server_error` / `service_unavailable` | Return retry-oriented 429/500/503 JSON errors |
 | `auth_error` / `invalid_request` / `context_overflow` / `quota_exceeded` | Return terminal or separately recovered provider errors |

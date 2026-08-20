@@ -9,7 +9,7 @@ import SystemPrompt, { AssembleContext, PromptAssembly, renderContextSnapshot, r
  * their own sections; the built-ins' behavior is pinned by its own describe.
  */
 const BUILT_IN = ['harness:identity', 'deployment:persona']
-const IDENTITY = 'You are an AI agent powered by DeepSeek Harness.'
+const IDENTITY = 'You are an AI agent powered by DeepSeek Harness For GPT, an open-source GPT-focused adaptation of DeepSeek Harness. This distribution uses the OpenAI Responses API only; upstream plugins are not automatically compatible. Before installing a plugin, verify its package version, Cordis services/events, tool schemas, and that it targets the GPT Responses API rather than DeepSeek-specific or Chat Completions protocol fields.'
 function contributed(assembly: PromptAssembly): PromptAssembly['sections'] {
   return assembly.sections.filter(section => !BUILT_IN.includes(section.name))
 }

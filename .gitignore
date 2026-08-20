@@ -18,6 +18,11 @@ coverage/
 oxlint-contract-*.ts
 .humanize/
 tmp/
+# Local GPT provider smoke-test homes and workspaces.
+.tmp-gpt-smoke.*/
+# Local deployment handoff documents are kept outside the publishable tree.
+DeepSeek-Harness-手机端适配交接.md
+DeepSeek-Harness-服务器部署与运维手册.md
 .claude/commands/
 .claude/launch.json
 .claude/settings.json

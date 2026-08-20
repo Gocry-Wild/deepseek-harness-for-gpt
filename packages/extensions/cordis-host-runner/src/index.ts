@@ -151,13 +151,15 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
   define(request: DynamicCordisDefineRequest): DynamicCordisDefineReceipt {
     const name = request.name.trim()
     const purpose = request.purpose.trim()
+    const hostCode = request.code.host?.trim() === '' ? undefined : request.code.host
+    const clientCode = request.code.client?.trim() === '' ? undefined : request.code.client
     if (name.length === 0) throw new Error('cordis_define needs a non-empty `name`')
     if (purpose.length === 0) throw new Error('cordis_define needs a non-empty `purpose`')
-    if (request.code.host === undefined && request.code.client === undefined) {
+    if (hostCode === undefined && clientCode === undefined) {
       throw new Error('cordis_define needs `code.host`, `code.client`, or both')
     }
-    if (request.code.host !== undefined) precheckCode(request.code.host, 'code.host')
-    if (request.code.client !== undefined) precheckCode(request.code.client, 'code.client')
+    if (hostCode !== undefined) precheckCode(hostCode, 'code.host')
+    if (clientCode !== undefined) precheckCode(clientCode, 'code.client')
 
     let plugin: DynamicCordisPlugin
     if (request.plugin.kind === 'new') {
@@ -187,8 +189,8 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
       packageId,
       name,
       purpose,
-      ...request.code.host === undefined ? {} : { hostCode: request.code.host },
-      ...request.code.client === undefined ? {} : { clientCode: request.code.client },
+      ...hostCode === undefined ? {} : { hostCode },
+      ...clientCode === undefined ? {} : { clientCode },
     }
     plugin.packages.set(packageId, definition)
     return {
@@ -268,7 +270,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     plan.plugin.nextPackageId = packageId
     plan.plugin.latestRun = attempt
     if (plan.definition.clientCode === undefined) {
-      const started = await this.activate(plan, undefined, false, attempt)
+      const started = await this.activate(plan, undefined, false, attempt, agent)
       if (started.ok) return this.runResponse(plan.plugin, started)
       this.failAttempt(plan.plugin, attempt, 'host-load', started)
       return { ...started, reason: 'host-half-failed' }
@@ -368,7 +370,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
       attempt.status = 'starting-host'
       if (attempt.host.status !== 'absent') attempt.host = { status: 'pending', waitingFor: [] }
     }
-    const started = await this.activate(plan, requestId ?? undefined, attaching, attempt)
+    const started = await this.activate(plan, requestId ?? undefined, attaching, attempt, agent)
     if (!started.ok) this.failAttempt(plan.plugin, attempt, 'host-load', started)
     return started
   }
@@ -812,10 +814,11 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     requestId: ApprovalRequestId | undefined,
     allowActiveAttach: boolean,
     attempt: DynamicCordisRunAttempt,
+    agent: Agent,
   ): Promise<DynamicCordisHostHalfResult> {
     const inFlight = this.starting.get(plan.plugin.pluginId)
     if (inFlight !== undefined) return inFlight
-    const starting = this.startFresh(plan, requestId, allowActiveAttach, attempt)
+    const starting = this.startFresh(plan, requestId, allowActiveAttach, attempt, agent)
     this.starting.set(plan.plugin.pluginId, starting)
     return starting.finally(() => { this.starting.delete(plan.plugin.pluginId) })
   }
@@ -825,6 +828,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     requestId: ApprovalRequestId | undefined,
     allowActiveAttach: boolean,
     attempt: DynamicCordisRunAttempt,
+    agent: Agent,
   ): Promise<DynamicCordisHostHalfResult> {
     const { plugin, definition, mode } = plan
     if (allowActiveAttach
@@ -850,7 +854,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
       ...requestId === undefined ? {} : { startedForRequest: requestId },
     }
     if (definition.hostCode !== undefined) {
-      const failure = await this.startHost(plugin, definition.hostCode, run)
+      const failure = await this.startHost(plugin, definition.hostCode, run, agent)
       if (failure !== undefined) return { ok: false, ...failure }
     }
     plugin.run = run
@@ -884,6 +888,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     plugin: DynamicCordisPlugin,
     hostCode: string,
     run: DynamicCordisRun,
+    agent: Agent,
   ): Promise<CordisErrorDetails | undefined> {
     const handle = (method: unknown, fn: unknown): (() => void) => {
       const normalized = normalizeHandler(method, fn)
@@ -906,6 +911,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
         this.requireGroup(),
         evaluated,
         (error) => { this.steerGuardFailure(plugin, run, 'Host', errorDetails(error)) },
+        agent.ctx,
       )
       return undefined
     } catch (error) {
